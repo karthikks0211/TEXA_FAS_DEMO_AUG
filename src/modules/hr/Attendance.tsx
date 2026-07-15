@@ -58,18 +58,12 @@ const formatHoursToHMM = (hours: number): string => {
   return `${hours < 0 ? '-' : ''}${h}:${m.toString().padStart(2, '0')}`;
 };
 
-// Parse 12-hour time string → decimal hours (0-24)
-const parseTimeString = (timeStr?: string): number | null => {
-  if (!timeStr || timeStr.trim() === '') return null;
-  const match = timeStr.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
-  if (!match) return null;
-  let hour = parseInt(match[1]);
-  const minute = parseInt(match[2]);
-  const period = match[3].toUpperCase();
-  if (period === 'PM' && hour !== 12) hour += 12;
-  if (period === 'AM' && hour === 12) hour = 0;
-  return hour + minute / 60;
-};
+import {
+  calculateAttendanceDetails,
+  parseTimeString,
+  STANDARD_FULL_DAY_HOURS,
+  calculateOTFromExtraMinutes
+} from '@/utils/attendanceHelper';
 
 // Convert decimal hours to 12-hour format time components
 const decimalToTime12 = (decimalHour: number) => {
@@ -81,129 +75,6 @@ const decimalToTime12 = (decimalHour: number) => {
     hour: String(hour12).padStart(2, '0'),
     minute: String(minute).padStart(2, '0'),
     period
-  };
-};
-
-// UPDATED OT Slab Logic
-const calculateOTFromExtraMinutes = (extraMin: number): number => {
-  if (extraMin < 30) return 0;
-  if (extraMin >= 30 && extraMin < 45) return 30;
-  if (extraMin >= 45 && extraMin < 60) return 60;
-  
-  const fullHours = Math.floor(extraMin / 60);
-  const remainingMinutes = extraMin % 60;
-  let otMinutes = fullHours * 60;
-  
-  if (remainingMinutes >= 45) {
-    otMinutes += 45;
-  } else if (remainingMinutes >= 30) {
-    otMinutes += 30;
-  } else if (remainingMinutes >= 15) {
-    otMinutes += 15;
-  }
-  
-  return otMinutes;
-};
-
-// Main calculation logic - UPDATED with ≤4hrs = Absent logic
-const calculateWorkHours = (
-  checkIn: string,
-  lunchIn: string,
-  lunchOut: string,
-  checkOut: string,
-  shiftType: 'day' | 'night' | 'sunday',
-  manualStatus?: string
-) => {
-  const config = SHIFT_CONFIGS[shiftType];
-  const ci = parseTimeString(checkIn);
-  const li = parseTimeString(lunchIn);
-  const lo = parseTimeString(lunchOut);
-  const coRaw = parseTimeString(checkOut);
-
-  // if in/out missing, treat as no work
-  if (ci == null || coRaw == null) {
-    return { 
-      workHrs: 0, 
-      otHrs: 0, 
-      pendingHrs: config.targetHours,
-      actualWorkHrs: 0,
-      autoStatus: null
-    };
-  }
-
-  let co = coRaw;
-  if (shiftType === 'night' && coRaw <= ci) {
-    co = coRaw + 24;
-  }
-
-  if (co <= ci) {
-    return { 
-      workHrs: 0, 
-      otHrs: 0, 
-      pendingHrs: config.targetHours,
-      actualWorkHrs: 0,
-      autoStatus: null
-    };
-  }
-
-  let total = co - ci;
-
-  let extraLunch = 0;
-  if (config.hasLunch && li != null && lo != null) {
-    let lunchInH = li;
-    let lunchOutH = lo;
-
-    if (shiftType === 'night' && lunchOutH <= lunchInH) {
-      lunchOutH += 24;
-    }
-
-    if (lunchOutH > lunchInH) {
-      const actualLunch = lunchOutH - lunchInH;
-      extraLunch = Math.max(0, actualLunch - 0.5);
-    }
-  }
-
-  let net = total - extraLunch;
-  if (net < 0) net = 0;
-
-  const target = config.targetHours;
-  
-  // NEW LOGIC: Check if working hours ≤ 4
-  let autoStatus = null;
-  let workHrs = 0;
-  let otHrs = 0;
-  let pendingHrs = 0;
-  
-  if (net <= 4) {
-    // Working hours ≤ 4 = Absent, all hours become OT
-    autoStatus = 'Absent';
-    workHrs = 0;
-    otHrs = net; // All worked hours count as OT
-    pendingHrs = 0; // Absent days have no pending hours (consistent with EmployeeTimesheet)
-  } else if (net < 8.5) {
-    // 4 < net < 8.5 = Half Day, 0 pending hours, no OT
-    autoStatus = 'Half Day';
-    workHrs = net;
-    otHrs = 0;
-    pendingHrs = 0;
-  } else {
-    // Normal calculation for >= 8.5 hours
-    workHrs = Math.min(net, target);
-    pendingHrs = 0;
-    
-    if (net > target) {
-      const extraMinutes = (net - target) * 60;
-      const otMinutes = calculateOTFromExtraMinutes(extraMinutes);
-      otHrs = otMinutes / 60;
-    }
-  }
-
-  return {
-    workHrs: Number(workHrs.toFixed(4)),
-    otHrs: Number(otHrs.toFixed(4)),
-    pendingHrs: Number(pendingHrs.toFixed(4)),
-    actualWorkHrs: Number(net.toFixed(4)),
-    autoStatus
   };
 };
 
@@ -446,7 +317,7 @@ export default function Attendance() {
           : (existing?.checkOut || '');
       }
 
-      const calculationResult = calculateWorkHours(
+      const calculationResult = calculateAttendanceDetails(
         finalCheckIn,
         finalLunchIn,
         finalLunchOut,
@@ -582,8 +453,8 @@ export default function Attendance() {
       const holidayName = getHolidayDisplay(emp.department);
       const status = holidayName ? holidayName : onLeave ? 'Leave' : (record?.status || 'Not Marked');
       const hrs = record?.checkIn && record?.checkOut
-        ? calculateWorkHours(record.checkIn, record.lunchIn || '', record.lunchOut || '', record.checkOut, shiftType)
-        : { workHrs: 0, otHrs: 0, pendingHrs: SHIFT_CONFIGS[shiftType].targetHours, actualWorkHrs: 0 };
+        ? calculateAttendanceDetails(record.checkIn, record.lunchIn || '', record.lunchOut || '', record.checkOut, shiftType)
+        : { workHrs: 0, otHrs: 0, pendingHrs: (shiftType === 'sunday' ? SHIFT_CONFIGS[shiftType].targetHours : STANDARD_FULL_DAY_HOURS), actualWorkHrs: 0 };
       return [
         emp.employeeId,
         emp.name,
@@ -724,15 +595,58 @@ export default function Attendance() {
                   const holidayName = getHolidayDisplay(emp.department);
                   const isHoliday = !!holidayName;
 
-                  const hrs = record?.checkIn && record?.checkOut
-                    ? calculateWorkHours(record.checkIn, record.lunchIn || '', record.lunchOut || '', record.checkOut, shiftType)
-                    : { workHrs: 0, otHrs: 0, pendingHrs: config.targetHours, actualWorkHrs: 0 };
+                  let checkInVal = record?.checkIn || '';
+                  let lunchInVal = record?.lunchIn || '';
+                  let lunchOutVal = record?.lunchOut || '';
+                  let checkOutVal = record?.checkOut || '';
+
+                  if (editing && record) {
+                    checkInVal = record.checkInHour && record.checkInMinute && record.checkInPeriod
+                      ? `${parseInt(record.checkInHour)}:${record.checkInMinute} ${record.checkInPeriod}`
+                      : '';
+                    if (config.hasLunch) {
+                      lunchInVal = record.lunchInHour && record.lunchInMinute && record.lunchInPeriod
+                        ? `${parseInt(record.lunchInHour)}:${record.lunchInMinute} ${record.lunchInPeriod}`
+                        : '';
+                      lunchOutVal = record.lunchOutHour && record.lunchOutMinute && record.lunchOutPeriod
+                        ? `${parseInt(record.lunchOutHour)}:${record.lunchOutMinute} ${record.lunchOutPeriod}`
+                        : '';
+                    }
+                    checkOutVal = record.checkOutHour && record.checkOutMinute && record.checkOutPeriod
+                      ? `${parseInt(record.checkOutHour)}:${record.checkOutMinute} ${record.checkOutPeriod}`
+                      : '';
+                  }
+
+                  const statusVal = editing && record ? record.status : (record?.status || 'Select');
+                  const hrs = checkInVal && checkOutVal
+                    ? calculateAttendanceDetails(checkInVal, lunchInVal, lunchOutVal, checkOutVal, shiftType, statusVal)
+                    : { 
+                        workHrs: 0, 
+                        otHrs: 0, 
+                        pendingHrs: (statusVal === 'Present' ? (shiftType === 'sunday' ? config.targetHours : STANDARD_FULL_DAY_HOURS) : 0), 
+                        actualWorkHrs: 0 
+                      };
 
                   const defaultLunchIn = decimalToTime12(config.lunchStart);
                   const defaultLunchOut = decimalToTime12(config.lunchEnd);
 
                   // Highlight auto-absent rows
-                  const isAutoAbsent = hrs.autoStatus === 'Absent' || (record?.status === 'Absent' && record?.checkIn && record?.checkOut);
+                  const isAutoAbsent = hrs.autoStatus === 'Absent' || (statusVal === 'Absent' && record?.checkIn && record?.checkOut);
+
+                  const isTimeRequired = statusVal === 'Present' || statusVal === 'Half Day';
+                  const hasCheckInTime = !!(record?.checkInHour && record?.checkInMinute && record?.checkInPeriod);
+                  const hasCheckOutTime = !!(record?.checkOutHour && record?.checkOutMinute && record?.checkOutPeriod);
+                  const isCheckInIncomplete = editing && isTimeRequired && !hasCheckInTime;
+                  const isCheckOutIncomplete = editing && isTimeRequired && !hasCheckOutTime;
+                  const isRowInvalid = isCheckInIncomplete || isCheckOutIncomplete;
+
+                  const checkInHourTriggerClass = `${isCheckInIncomplete ? 'border-red-500 ring-1 ring-red-500 bg-red-50' : ''}`;
+                  const checkInMinuteTriggerClass = `${isCheckInIncomplete ? 'border-red-500 ring-1 ring-red-500 bg-red-50' : ''}`;
+                  const checkInPeriodTriggerClass = `${isCheckInIncomplete ? 'border-red-500 ring-1 ring-red-500 bg-red-50' : ''}`;
+
+                  const checkOutHourTriggerClass = `${isCheckOutIncomplete ? 'border-red-500 ring-1 ring-red-500 bg-red-50' : ''}`;
+                  const checkOutMinuteTriggerClass = `${isCheckOutIncomplete ? 'border-red-500 ring-1 ring-red-500 bg-red-50' : ''}`;
+                  const checkOutPeriodTriggerClass = `${isCheckOutIncomplete ? 'border-red-500 ring-1 ring-red-500 bg-red-50' : ''}`;
 
                   return (
                     <TableRow key={emp.id} className={onLeave ? 'bg-blue-50' : isHoliday ? 'bg-purple-50' : isAutoAbsent ? 'bg-orange-50' : ''}>
@@ -764,22 +678,27 @@ export default function Attendance() {
                         )}
                       </TableCell>
 
-                      {/* Check In - NOW SHOWN FOR ABSENT TOO */}
+                      {/* Check In */}
                       <TableCell className="text-center">
                         {editing && (record?.status === 'Present' || record?.status === 'Half Day' || record?.status === 'Absent') ? (
-                          <div className="flex justify-center gap-1">
-                            <Select value={record.checkInHour || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkInHour: v } : a))}>
-                              <SelectTrigger className="w-16"><SelectValue /></SelectTrigger>
-                              <SelectContent>{HOURS.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <Select value={record.checkInMinute || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkInMinute: v } : a))}>
-                              <SelectTrigger className="w-16"><SelectValue /></SelectTrigger>
-                              <SelectContent>{MINUTES.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <Select value={record.checkInPeriod || 'AM'} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkInPeriod: v } : a))}>
-                              <SelectTrigger className="w-16"><SelectValue /></SelectTrigger>
-                              <SelectContent><SelectItem value="AM">AM</SelectItem><SelectItem value="PM">PM</SelectItem></SelectContent>
-                            </Select>
+                          <div className="flex flex-col items-center">
+                            <div className="flex justify-center gap-1">
+                              <Select value={record.checkInHour || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkInHour: v } : a))}>
+                                <SelectTrigger className={`w-16 ${checkInHourTriggerClass}`}><SelectValue /></SelectTrigger>
+                                <SelectContent>{HOURS.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
+                              </Select>
+                              <Select value={record.checkInMinute || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkInMinute: v } : a))}>
+                                <SelectTrigger className={`w-16 ${checkInMinuteTriggerClass}`}><SelectValue /></SelectTrigger>
+                                <SelectContent>{MINUTES.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                              </Select>
+                              <Select value={record.checkInPeriod || 'AM'} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkInPeriod: v } : a))}>
+                                <SelectTrigger className={`w-16 ${checkInPeriodTriggerClass}`}><SelectValue /></SelectTrigger>
+                                <SelectContent><SelectItem value="AM">AM</SelectItem><SelectItem value="PM">PM</SelectItem></SelectContent>
+                              </Select>
+                            </div>
+                            {isCheckInIncomplete && (
+                              <span className="text-[9px] text-red-600 font-semibold mt-0.5 block text-center">In required</span>
+                            )}
                           </div>
                         ) : (
                           <span className={record?.checkIn ? 'text-green-600 font-medium' : 'text-muted-foreground'}>
@@ -838,22 +757,27 @@ export default function Attendance() {
                         </>
                       )}
 
-                      {/* Check Out - NOW SHOWN FOR ABSENT TOO */}
+                      {/* Check Out */}
                       <TableCell className="text-center">
                         {editing && (record?.status === 'Present' || record?.status === 'Half Day' || record?.status === 'Absent') ? (
-                          <div className="flex justify-center gap-1">
-                            <Select value={record.checkOutHour || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkOutHour: v } : a))}>
-                              <SelectTrigger className="w-16"><SelectValue /></SelectTrigger>
-                              <SelectContent>{HOURS.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <Select value={record.checkOutMinute || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkOutMinute: v } : a))}>
-                              <SelectTrigger className="w-16"><SelectValue /></SelectTrigger>
-                              <SelectContent>{MINUTES.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <Select value={record.checkOutPeriod || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkOutPeriod: v } : a))}>
-                              <SelectTrigger className="w-16"><SelectValue /></SelectTrigger>
-                              <SelectContent><SelectItem value="AM">AM</SelectItem><SelectItem value="PM">PM</SelectItem></SelectContent>
-                            </Select>
+                          <div className="flex flex-col items-center">
+                            <div className="flex justify-center gap-1">
+                              <Select value={record.checkOutHour || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkOutHour: v } : a))}>
+                                <SelectTrigger className={`w-16 ${checkOutHourTriggerClass}`}><SelectValue /></SelectTrigger>
+                                <SelectContent>{HOURS.map(h => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
+                              </Select>
+                              <Select value={record.checkOutMinute || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkOutMinute: v } : a))}>
+                                <SelectTrigger className={`w-16 ${checkOutMinuteTriggerClass}`}><SelectValue /></SelectTrigger>
+                                <SelectContent>{MINUTES.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                              </Select>
+                              <Select value={record.checkOutPeriod || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, checkOutPeriod: v } : a))}>
+                                <SelectTrigger className={`w-16 ${checkOutPeriodTriggerClass}`}><SelectValue /></SelectTrigger>
+                                <SelectContent><SelectItem value="AM">AM</SelectItem><SelectItem value="PM">PM</SelectItem></SelectContent>
+                              </Select>
+                            </div>
+                            {isCheckOutIncomplete && (
+                              <span className="text-[9px] text-red-600 font-semibold mt-0.5 block text-center">Out required</span>
+                            )}
                           </div>
                         ) : (
                           <span className={record?.checkOut ? 'text-blue-600 font-medium' : 'text-muted-foreground'}>
@@ -877,7 +801,14 @@ export default function Attendance() {
                             <Badge variant="secondary">{isHoliday ? holidayName : 'On Leave'}</Badge>
                           ) : editing ? (
                             <>
-                              <Button size="sm" onClick={() => saveEdit(record!)}><Save className="h-4 w-4" /></Button>
+                              <Button 
+                                size="sm" 
+                                onClick={() => saveEdit(record!)}
+                                disabled={isRowInvalid}
+                                title={isRowInvalid ? "In & Out times are required for Present/Half Day" : "Save"}
+                              >
+                                <Save className="h-4 w-4" />
+                              </Button>
                               <Button size="sm" variant="ghost" onClick={cancelEditing}><XCircle className="h-4 w-4" /></Button>
                             </>
                           ) : (

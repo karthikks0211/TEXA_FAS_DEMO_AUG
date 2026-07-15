@@ -75,18 +75,12 @@ const formatHoursToHMM = (hours: number): string => {
   return `${hours < 0 ? '-' : ''}${h}:${m.toString().padStart(2, '0')}`;
 };
 
-// Parse 12-hour time string → decimal hours (0-24)
-const parseTimeString = (timeStr?: string): number | null => {
-  if (!timeStr || timeStr.trim() === '') return null;
-  const match = timeStr.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
-  if (!match) return null;
-  let hour = parseInt(match[1]);
-  const minute = parseInt(match[2]);
-  const period = match[3].toUpperCase();
-  if (period === 'PM' && hour !== 12) hour += 12;
-  if (period === 'AM' && hour === 12) hour = 0;
-  return hour + minute / 60;
-};
+import {
+  calculateAttendanceDetails,
+  parseTimeString,
+  STANDARD_FULL_DAY_HOURS,
+  calculateOTFromExtraMinutes
+} from '@/utils/attendanceHelper';
 
 const toTimeString = (hour?: string, minute?: string, period?: string) => {
   if (!hour || !minute || !period) return '';
@@ -96,126 +90,6 @@ const toTimeString = (hour?: string, minute?: string, period?: string) => {
 const convertTimeToDecimal = (t?: string): number => {
   const p = parseTimeString(t);
   return p ? Number(p.toFixed(2)) : 0;
-};
-
-// UPDATED OT Slab Logic
-const calculateOTFromExtraMinutes = (extraMin: number): number => {
-  if (extraMin < 30) return 0;
-  if (extraMin >= 30 && extraMin < 45) return 30;
-  if (extraMin >= 45 && extraMin < 60) return 60;
-  
-  const fullHours = Math.floor(extraMin / 60);
-  const remainingMinutes = extraMin % 60;
-  
-  let otMinutes = fullHours * 60;
-  
-  if (remainingMinutes >= 45) {
-    otMinutes += 45;
-  } else if (remainingMinutes >= 30) {
-    otMinutes += 30;
-  } else if (remainingMinutes >= 15) {
-    otMinutes += 15;
-  }
-  
-  return otMinutes;
-};
-
-// Core Work / OT / Pending calculation - UPDATED WITH ≤4hrs = ABSENT LOGIC
-const calculateWorkHours = (
-  checkIn: string,
-  lunchIn: string,
-  lunchOut: string,
-  checkOut: string,
-  shiftType: 'day' | 'night' | 'sunday',
-  status?: string
-) => {
-  const config = SHIFT_CONFIGS[shiftType];
-
-  // If already marked as Holiday, Select, or Absent, return zeros (no pending for absent)
-  if (status && ['Holiday', 'Select'].includes(status)) {
-    return { workHrs: 0, otHrs: 0, pendingHrs: 0, actualWorkHrs: 0, autoStatus: null };
-  }
-  if (status === 'Absent') {
-    return { workHrs: 0, otHrs: 0, pendingHrs: 0, actualWorkHrs: 0, autoStatus: null };
-  }
-
-  const ci = parseTimeString(checkIn);
-  const li = parseTimeString(lunchIn);
-  const lo = parseTimeString(lunchOut);
-  const coRaw = parseTimeString(checkOut);
-
-  if (ci == null || coRaw == null) {
-    return { workHrs: 0, otHrs: 0, pendingHrs: config.targetHours, actualWorkHrs: 0, autoStatus: null };
-  }
-
-  let co = coRaw;
-  if (shiftType === 'night' && coRaw <= ci) {
-    co = coRaw + 24;
-  }
-
-  if (co <= ci) {
-    return { workHrs: 0, otHrs: 0, pendingHrs: config.targetHours, actualWorkHrs: 0, autoStatus: null };
-  }
-
-  let total = co - ci;
-
-  let extraLunch = 0;
-  if (config.hasLunch && li != null && lo != null) {
-    let lunchInH = li;
-    let lunchOutH = lo;
-
-    if (shiftType === 'night' && lunchOutH <= lunchInH) {
-      lunchOutH += 24;
-    }
-
-    if (lunchOutH > lunchInH) {
-      const actualLunch = lunchOutH - lunchInH;
-      extraLunch = Math.max(0, actualLunch - 0.5);
-    }
-  }
-
-  let net = total - extraLunch;
-  if (net < 0) net = 0;
-
-  const target = config.targetHours;
-
-  // NEW LOGIC: Check if working hours ≤ 4
-  let autoStatus = null;
-  let workHrs = 0;
-  let otHrs = 0;
-  let pendingHrs = 0;
-  
-  if (net <= 4) {
-    // Working hours ≤ 4 = Absent, all hours become OT, no pending
-    autoStatus = 'Absent';
-    workHrs = 0;
-    otHrs = net; // All worked hours count as OT
-    pendingHrs = 0; // Absent days have no pending hours
-  } else if (net < 8.5) {
-    // 4 < net < 8.5 = Half Day, 0 pending hours, no OT
-    autoStatus = 'Half Day';
-    workHrs = net;
-    otHrs = 0;
-    pendingHrs = 0;
-  } else {
-    // Normal calculation for >= 8.5 hours
-    workHrs = Math.min(net, target);
-    pendingHrs = 0; // net >= 8.5, so pending is 0
-    
-    if (net > target) {
-      const extraMinutes = (net - target) * 60;
-      const otMinutes = calculateOTFromExtraMinutes(extraMinutes);
-      otHrs = otMinutes / 60;
-    }
-  }
-
-  return {
-    workHrs: Number(workHrs.toFixed(4)),
-    otHrs: Number(otHrs.toFixed(4)),
-    pendingHrs: Number(pendingHrs.toFixed(4)),
-    actualWorkHrs: Number(net.toFixed(4)),
-    autoStatus
-  };
 };
 
 const formatMonthYear = (ym: string) => {
@@ -256,6 +130,7 @@ export default function EmployeeTimesheet() {
   const [employeeName, setEmployeeName] = useState('Loading...');
   const [employeeFirebaseId, setEmployeeFirebaseId] = useState<string | null>(null);
   const [department, setDepartment] = useState<string>('');
+  const [officeLocation, setOfficeLocation] = useState<string>('');
   const [records, setRecords] = useState<TimesheetRecord[]>([]);
   const [monthlySummary, setMonthlySummary] = useState<MonthlySummary>({
     fullWorkingDays: 0,
@@ -281,6 +156,7 @@ export default function EmployeeTimesheet() {
         setEmployeeName(emp.name);
         setEmployeeFirebaseId(emp.id);
         setDepartment(emp.department || 'Staff');
+        setOfficeLocation(emp.officeType || 'OMR');
         
         const salaryInfo = emp.salary || {};
         const ms = salaryInfo.grossMonthly || salaryInfo.monthlySalary || 
@@ -335,7 +211,7 @@ export default function EmployeeTimesheet() {
           const shiftType: 'day' | 'night' | 'sunday' =
             rec.shiftType || (isSunday ? 'sunday' : 'day');
 
-          const hrs = calculateWorkHours(
+          const hrs = calculateAttendanceDetails(
             rec.checkIn || '',
             rec.lunchIn || '',
             rec.lunchOut || '',
@@ -344,13 +220,8 @@ export default function EmployeeTimesheet() {
             rec.status
           );
 
-          // Use auto-detected status if ≤4 hours or 4-8.5 hours worked
-          let finalStatus = rec.status;
-          if (hrs.autoStatus === 'Absent' && rec.status === 'Present') {
-            finalStatus = 'Absent';
-          } else if (hrs.autoStatus === 'Half Day' && rec.status === 'Present') {
-            finalStatus = 'Half Day';
-          }
+          // Keep saved status directly for backward compatibility
+          let finalStatus = rec.status || hrs.autoStatus;
 
           list.push({
             date: dateStr,
@@ -393,7 +264,7 @@ export default function EmployeeTimesheet() {
             checkOut: '',
             workHrs: 0,
             otHrs: 0,
-            pendingHrs: isSunday ? 0 : SHIFT_CONFIGS[isSunday ? 'sunday' : 'day'].targetHours,
+            pendingHrs: isSunday ? 0 : STANDARD_FULL_DAY_HOURS,
             actualWorkHrs: 0,
             department,
             shiftType: isSunday ? 'sunday' : 'day',
@@ -467,95 +338,242 @@ export default function EmployeeTimesheet() {
         checkOutHour: checkOutParsed.hour,
         checkOutMinute: checkOutParsed.minute,
         checkOutPeriod: checkOutParsed.period || 'PM',
+        workHrs: rec.workHrs,
+        otHrs: rec.otHrs,
+        pendingHrs: rec.pendingHrs,
+        actualWorkHrs: rec.actualWorkHrs,
       },
     }));
   };
 
   const cancelEdit = () => setEditingDate(null);
 
-const saveEdit = async (date: string) => {
-  const buf = editBuffer[date];
-  if (!buf || !employeeFirebaseId) return;
+  const updateEditBufferTimeField = (date: string, updates: Record<string, string>) => {
+    setEditBuffer(prev => {
+      const currentBuf = prev[date] || {};
+      const newBuf = { ...currentBuf, ...updates };
 
-  try {
-    const isSunday = new Date(date).getDay() === 0;
-    const existingRec = records.find(r => r.date === date);
-    const shiftType: 'day' | 'night' | 'sunday' =
-      buf.shiftType || existingRec?.shiftType || (isSunday ? 'sunday' : 'day');
+      const existingRec = records.find(r => r.date === date);
+      const isSunday = new Date(date).getDay() === 0;
+      const shiftType: 'day' | 'night' | 'sunday' =
+        newBuf.shiftType || existingRec?.shiftType || (isSunday ? 'sunday' : 'day');
+      const config = SHIFT_CONFIGS[shiftType];
 
-    const config = SHIFT_CONFIGS[shiftType];
-
-    // Build time strings
-    const checkIn =
-      buf.checkInHour && buf.checkInMinute && buf.checkInPeriod
-        ? toTimeString(buf.checkInHour, buf.checkInMinute, buf.checkInPeriod)
-        : '';
-
-    let lunchIn = '';
-    let lunchOut = '';
-
-    if (config.hasLunch) {
-      lunchIn =
-        buf.lunchInHour && buf.lunchInMinute && buf.lunchInPeriod
-          ? toTimeString(buf.lunchInHour, buf.lunchInMinute, buf.lunchInPeriod)
+      // Build time strings from the new buffer state
+      const checkIn =
+        newBuf.checkInHour && newBuf.checkInMinute && newBuf.checkInPeriod
+          ? toTimeString(newBuf.checkInHour, newBuf.checkInMinute, newBuf.checkInPeriod)
           : '';
-      lunchOut =
-        buf.lunchOutHour && buf.lunchOutMinute && buf.lunchOutPeriod
-          ? toTimeString(buf.lunchOutHour, buf.lunchOutMinute, buf.lunchOutPeriod)
+
+      let lunchIn = '';
+      let lunchOut = '';
+
+      if (config.hasLunch) {
+        lunchIn =
+          newBuf.lunchInHour && newBuf.lunchInMinute && newBuf.lunchInPeriod
+            ? toTimeString(newBuf.lunchInHour, newBuf.lunchInMinute, newBuf.lunchInPeriod)
+            : '';
+        lunchOut =
+          newBuf.lunchOutHour && newBuf.lunchOutMinute && newBuf.lunchOutPeriod
+            ? toTimeString(newBuf.lunchOutHour, newBuf.lunchOutMinute, newBuf.lunchOutPeriod)
+            : '';
+      }
+
+      const checkOut =
+        newBuf.checkOutHour && newBuf.checkOutMinute && newBuf.checkOutPeriod
+          ? toTimeString(newBuf.checkOutHour, newBuf.checkOutMinute, newBuf.checkOutPeriod)
           : '';
-    }
 
-    const checkOut =
-      buf.checkOutHour && buf.checkOutMinute && buf.checkOutPeriod
-        ? toTimeString(buf.checkOutHour, buf.checkOutMinute, buf.checkOutPeriod)
-        : '';
+      // Check if any time fields actually changed compared to the previous buffer state
+      const checkInOld =
+        currentBuf.checkInHour && currentBuf.checkInMinute && currentBuf.checkInPeriod
+          ? toTimeString(currentBuf.checkInHour, currentBuf.checkInMinute, currentBuf.checkInPeriod)
+          : '';
+      let lunchInOld = '';
+      let lunchOutOld = '';
+      if (config.hasLunch) {
+        lunchInOld =
+          currentBuf.lunchInHour && currentBuf.lunchInMinute && currentBuf.lunchInPeriod
+            ? toTimeString(currentBuf.lunchInHour, currentBuf.lunchInMinute, currentBuf.lunchInPeriod)
+            : '';
+        lunchOutOld =
+          currentBuf.lunchOutHour && currentBuf.lunchOutMinute && currentBuf.lunchOutPeriod
+            ? toTimeString(currentBuf.lunchOutHour, currentBuf.lunchOutMinute, currentBuf.lunchOutPeriod)
+            : '';
+      }
+      const checkOutOld =
+        currentBuf.checkOutHour && currentBuf.checkOutMinute && currentBuf.checkOutPeriod
+          ? toTimeString(currentBuf.checkOutHour, currentBuf.checkOutMinute, currentBuf.checkOutPeriod)
+          : '';
 
-    // Calculate work hours
-    const hrs = calculateWorkHours(
-      checkIn,
-      lunchIn,
-      lunchOut,
-      checkOut,
-      shiftType,
-      buf.status
-    );
+      const timeFieldsChanged =
+        checkIn !== checkInOld ||
+        lunchIn !== lunchInOld ||
+        lunchOut !== lunchOutOld ||
+        checkOut !== checkOutOld;
 
-    // Auto-detect status based on working hours
-    let finalStatus = buf.status;
-    if (hrs.autoStatus === 'Absent' && (buf.status === 'Present' || buf.status === 'Half Day')) {
-      finalStatus = 'Absent';
-      toast({ 
-        title: 'Auto-marked as Absent', 
-        description: 'Working hours ≤4 hours, counted as OT' 
-      });
-    } else if (hrs.autoStatus === 'Half Day' && buf.status === 'Present') {
-      finalStatus = 'Half Day';
-      toast({ 
-        title: 'Auto-marked as Half Day', 
-        description: 'Working hours >4 and <8.5 hours' 
-      });
-    }
+      if (timeFieldsChanged) {
+        const hrs = calculateAttendanceDetails(
+          checkIn,
+          lunchIn,
+          lunchOut,
+          checkOut,
+          shiftType,
+          newBuf.status
+        );
 
-    // Build the complete payload
-    const payload: any = {
-      employeeId: employeeFirebaseId,
-      employeeName,
-      date,
-      status: finalStatus,
-      shiftType,
-      checkIn,
-      lunchIn: config.hasLunch ? (lunchIn || '1:00 PM') : '',
-      lunchOut: config.hasLunch ? (lunchOut || '1:30 PM') : '',
-      checkOut,
-      workHrs: hrs.workHrs,
-      otHrs: hrs.otHrs,
-      pendingHrs: hrs.pendingHrs,
-      totalHours: Number((hrs.workHrs + hrs.otHrs).toFixed(4)),
-      actualWorkHrs: hrs.actualWorkHrs,
-      notes: hrs.autoStatus === 'Absent' ? 'Auto-marked Absent (≤4hrs)' : '',
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
+        if (newBuf.status !== 'Holiday') {
+          newBuf.status = hrs.autoStatus;
+        }
+
+        newBuf.workHrs = hrs.workHrs;
+        newBuf.otHrs = hrs.otHrs;
+        newBuf.pendingHrs = hrs.pendingHrs;
+        newBuf.actualWorkHrs = hrs.actualWorkHrs;
+      }
+
+      return {
+        ...prev,
+        [date]: newBuf,
+      };
+    });
+  };
+
+  const updateEditBufferStatusField = (date: string, status: string) => {
+    setEditBuffer(prev => {
+      const currentBuf = prev[date] || {};
+      const newBuf = { ...currentBuf, status };
+
+      const existingRec = records.find(r => r.date === date);
+      const isSunday = new Date(date).getDay() === 0;
+      const shiftType: 'day' | 'night' | 'sunday' =
+        newBuf.shiftType || existingRec?.shiftType || (isSunday ? 'sunday' : 'day');
+      const config = SHIFT_CONFIGS[shiftType];
+
+      const checkIn =
+        newBuf.checkInHour && newBuf.checkInMinute && newBuf.checkInPeriod
+          ? toTimeString(newBuf.checkInHour, newBuf.checkInMinute, newBuf.checkInPeriod)
+          : '';
+
+      let lunchIn = '';
+      let lunchOut = '';
+
+      if (config.hasLunch) {
+        lunchIn =
+          newBuf.lunchInHour && newBuf.lunchInMinute && newBuf.lunchInPeriod
+            ? toTimeString(newBuf.lunchInHour, newBuf.lunchInMinute, newBuf.lunchInPeriod)
+            : '';
+        lunchOut =
+          newBuf.lunchOutHour && newBuf.lunchOutMinute && newBuf.lunchOutPeriod
+            ? toTimeString(newBuf.lunchOutHour, newBuf.lunchOutMinute, newBuf.lunchOutPeriod)
+            : '';
+      }
+
+      const checkOut =
+        newBuf.checkOutHour && newBuf.checkOutMinute && newBuf.checkOutPeriod
+          ? toTimeString(newBuf.checkOutHour, newBuf.checkOutMinute, newBuf.checkOutPeriod)
+          : '';
+
+      const hrs = calculateAttendanceDetails(
+        checkIn,
+        lunchIn,
+        lunchOut,
+        checkOut,
+        shiftType,
+        status
+      );
+
+      newBuf.workHrs = hrs.workHrs;
+      newBuf.otHrs = hrs.otHrs;
+      newBuf.pendingHrs = hrs.pendingHrs;
+      newBuf.actualWorkHrs = hrs.actualWorkHrs;
+
+      return {
+        ...prev,
+        [date]: newBuf,
+      };
+    });
+  };
+
+  const saveEdit = async (date: string) => {
+    const buf = editBuffer[date];
+    if (!buf || !employeeFirebaseId) return;
+
+    try {
+      const isSunday = new Date(date).getDay() === 0;
+      const existingRec = records.find(r => r.date === date);
+      const shiftType: 'day' | 'night' | 'sunday' =
+        buf.shiftType || existingRec?.shiftType || (isSunday ? 'sunday' : 'day');
+
+      const config = SHIFT_CONFIGS[shiftType];
+
+      // Build time strings
+      const checkIn =
+        buf.checkInHour && buf.checkInMinute && buf.checkInPeriod
+          ? toTimeString(buf.checkInHour, buf.checkInMinute, buf.checkInPeriod)
+          : '';
+
+      let lunchIn = '';
+      let lunchOut = '';
+
+      if (config.hasLunch) {
+        lunchIn =
+          buf.lunchInHour && buf.lunchInMinute && buf.lunchInPeriod
+            ? toTimeString(buf.lunchInHour, buf.lunchInMinute, buf.lunchInPeriod)
+            : '';
+        lunchOut =
+          buf.lunchOutHour && buf.lunchOutMinute && buf.lunchOutPeriod
+            ? toTimeString(buf.lunchOutHour, buf.lunchOutMinute, buf.lunchOutPeriod)
+            : '';
+      }
+
+      const checkOut =
+        buf.checkOutHour && buf.checkOutMinute && buf.checkOutPeriod
+          ? toTimeString(buf.checkOutHour, buf.checkOutMinute, buf.checkOutPeriod)
+          : '';
+
+      const finalStatus = buf.status;
+      if (finalStatus === 'Present' || finalStatus === 'Half Day') {
+        if (!checkIn || !checkOut) {
+          toast({
+            title: 'Validation Error',
+            description: 'In & Out times are required for Present/Half Day status.',
+            variant: 'destructive',
+          });
+          return;
+        }
+      }
+
+      // Calculate work hours using centralized utility
+      const hrs = calculateAttendanceDetails(
+        checkIn,
+        lunchIn,
+        lunchOut,
+        checkOut,
+        shiftType,
+        finalStatus
+      );
+
+      // Build the complete payload
+      const payload: any = {
+        employeeId: employeeFirebaseId,
+        employeeName,
+        date,
+        status: finalStatus,
+        shiftType,
+        checkIn,
+        lunchIn: config.hasLunch ? (lunchIn || '1:00 PM') : '',
+        lunchOut: config.hasLunch ? (lunchOut || '1:30 PM') : '',
+        checkOut,
+        workHrs: hrs.workHrs,
+        otHrs: hrs.otHrs,
+        pendingHrs: hrs.pendingHrs,
+        totalHours: Number((hrs.workHrs + hrs.otHrs).toFixed(4)),
+        actualWorkHrs: hrs.actualWorkHrs,
+        notes: hrs.autoStatus === 'Absent' ? 'Auto-marked Absent (≤4hrs)' : '',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
 
     // CRITICAL FIX: First, check and remove old records
     const dateRef = ref(database, `hr/attendance/${date}`);
@@ -589,6 +607,28 @@ const saveEdit = async (date: string) => {
 
   const handleSuperSave = async () => {
     if (!employeeFirebaseId) return;
+
+    // Validate that all Present/Half Day records have both In and Out times
+    const invalidRecords = records.filter(r => {
+      if (r.status === 'Present' || r.status === 'Half Day') {
+        return !r.checkIn || !r.checkOut;
+      }
+      return false;
+    });
+
+    if (invalidRecords.length > 0) {
+      const invalidDates = invalidRecords
+        .map(r => new Date(r.date).getDate())
+        .sort((a, b) => a - b)
+        .join(', ');
+
+      toast({
+        title: 'Validation Error',
+        description: `In & Out times are required for Present/Half Day status on days: ${invalidDates}`,
+        variant: 'destructive',
+      });
+      return;
+    }
 
     const markedDaysCount = records.filter(r => r.isMarked === true).length;
 
@@ -642,7 +682,7 @@ const saveEdit = async (date: string) => {
         sundayOtHours: monthlySummary.sundayOtHours,
         sundayWorkHours: monthlySummary.sundayWorkHours,
         totalOT: totalOTIncludingAbsent, // Includes OT from ≤4hr days
-        totalPending: records.filter(r => r.isMarked).reduce((s, r) => s + r.pendingHrs, 0),
+        totalPending: records.filter(r => r.status === 'Present').reduce((s, r) => s + (r.pendingHrs || 0), 0),
         totalWorkHrs: records.reduce((s, r) => s + r.workHrs, 0),
         savedAt: Date.now(),
       };
@@ -729,7 +769,7 @@ const saveEdit = async (date: string) => {
     }
     return s + ot;
   }, 0);
-  const totalPending = records.filter(r => r.isMarked).reduce((s, r) => s + r.pendingHrs, 0);
+  const totalPending = records.filter(r => r.status === 'Present').reduce((s, r) => s + (r.pendingHrs || 0), 0);
   const netOT = totalOT - totalPending;
   const totalWorkHrs = records.reduce((s, r) => s + r.workHrs, 0);
   
@@ -755,7 +795,18 @@ const saveEdit = async (date: string) => {
         </Button>
         <div>
           <h1 className="text-xl md:text-3xl font-bold">{employeeName} - Monthly Timesheet</h1>
-          <p className="text-sm text-orange-600 font-medium">⚠️ Working ≤4 hrs = Absent (counted as OT)</p>
+          <div className="flex flex-wrap gap-2 mt-2 mb-1">
+            <Badge variant="secondary" className="bg-blue-50 text-blue-800 border-blue-200 text-xs rounded-full">
+              ID: {employeeId}
+            </Badge>
+            <Badge variant="secondary" className="bg-purple-50 text-purple-800 border-purple-200 text-xs rounded-full">
+              Category: {department || 'Staff'}
+            </Badge>
+            <Badge variant="secondary" className="bg-emerald-50 text-emerald-800 border-emerald-200 text-xs rounded-full">
+              Location: {officeLocation || 'OMR'}
+            </Badge>
+          </div>
+          <p className="text-sm text-orange-600 font-medium mt-1">⚠️ Working ≤4 hrs = Absent (counted as OT)</p>
         </div>
         <div className="flex flex-wrap gap-2 w-full md:w-auto">
           <Button onClick={exportXLSX} className="flex-1 md:flex-none text-sm">
@@ -937,17 +988,38 @@ const saveEdit = async (date: string) => {
                     const buf = editBuffer[r.date] || {};
                     const config = SHIFT_CONFIGS[r.shiftType || 'day'];
 
+                    const statusVal = editing ? (buf.status || r.status) : r.status;
                     const statusClass =
-                      r.status === 'Present'
+                      statusVal === 'Present'
                         ? 'bg-green-100 text-green-800'
-                        : r.status === 'Half Day'
+                        : statusVal === 'Half Day'
                         ? 'bg-yellow-100 text-yellow-800'
-                        : r.status === 'Absent' || r.status === 'Select'
+                        : statusVal === 'Absent' || statusVal === 'Select'
                         ? 'bg-red-100 text-red-800'
                         : 'bg-purple-100 text-purple-800';
 
                     // Highlight rows with auto-absent (≤4hrs worked)
-                    const isAutoAbsent = r.status === 'Absent' && r.checkIn && r.checkOut && (r.actualWorkHrs || 0) <= 4;
+                    const isAutoAbsent = statusVal === 'Absent' && r.checkIn && r.checkOut && (r.actualWorkHrs || 0) <= 4;
+
+                    const isTimeRequired = statusVal === 'Present' || statusVal === 'Half Day';
+                    const hasCheckInTime = !!(buf.checkInHour && buf.checkInMinute && buf.checkInPeriod);
+                    const hasCheckOutTime = !!(buf.checkOutHour && buf.checkOutMinute && buf.checkOutPeriod);
+                    const isCheckInIncomplete = editing && isTimeRequired && !hasCheckInTime;
+                    const isCheckOutIncomplete = editing && isTimeRequired && !hasCheckOutTime;
+                    const isRowInvalid = isCheckInIncomplete || isCheckOutIncomplete;
+
+                    const checkInSelectClass = `w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs ${
+                      isCheckInIncomplete ? 'border-red-500 ring-1 ring-red-500 focus:border-red-500 bg-red-50' : 'border-gray-300'
+                    }`;
+                    const checkInPeriodClass = `w-12 md:w-14 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs ${
+                      isCheckInIncomplete ? 'border-red-500 ring-1 ring-red-500 focus:border-red-500 bg-red-50' : 'border-gray-300'
+                    }`;
+                    const checkOutSelectClass = `w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs ${
+                      isCheckOutIncomplete ? 'border-red-500 ring-1 ring-red-500 focus:border-red-500 bg-red-50' : 'border-gray-300'
+                    }`;
+                    const checkOutPeriodClass = `w-12 md:w-14 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs ${
+                      isCheckOutIncomplete ? 'border-red-500 ring-1 ring-red-500 focus:border-red-500 bg-red-50' : 'border-gray-300'
+                    }`;
 
                     return (
                       <TableRow 
@@ -975,12 +1047,7 @@ const saveEdit = async (date: string) => {
                           {editing ? (
                             <Select
                               value={buf.status || r.status}
-                              onValueChange={v =>
-                                setEditBuffer(prev => ({
-                                  ...prev,
-                                  [r.date]: { ...(prev[r.date] || {}), status: v },
-                                }))
-                              }
+                              onValueChange={v => updateEditBufferStatusField(r.date, v)}
                             >
                               <SelectTrigger className="w-20 md:w-28 h-7 md:h-9 text-xs">
                                 <SelectValue />
@@ -1003,63 +1070,50 @@ const saveEdit = async (date: string) => {
                         {/* Check In */}
                         <TableCell className="text-center px-1 md:px-2">
                           {editing ? (
-                            <div className="flex gap-0.5 md:gap-1 justify-center min-w-[140px] md:min-w-[160px]">
-                              <select
-                                value={buf.checkInHour || ''}
-                                onChange={e =>
-                                  setEditBuffer(prev => ({
-                                    ...prev,
-                                    [r.date]: {
-                                      ...(prev[r.date] || {}),
-                                      checkInHour: e.target.value,
-                                    },
-                                  }))
-                                }
-                                className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
-                              >
-                                <option value="">--</option>
-                                {HOURS.map(h => (
-                                  <option key={h} value={h}>
-                                    {h}
-                                  </option>
-                                ))}
-                              </select>
-                              <select
-                                value={buf.checkInMinute || ''}
-                                onChange={e =>
-                                  setEditBuffer(prev => ({
-                                    ...prev,
-                                    [r.date]: {
-                                      ...(prev[r.date] || {}),
-                                      checkInMinute: e.target.value,
-                                    },
-                                  }))
-                                }
-                                className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
-                              >
-                                <option value="">--</option>
-                                {MINUTES.map(m => (
-                                  <option key={m} value={m}>
-                                    {m}
-                                  </option>
-                                ))}
-                              </select>
-                              <select
-                                value={buf.checkInPeriod || 'AM'}
-                                onChange={e =>
-                                  setEditBuffer(prev => ({
-                                    ...prev,
-                                    [r.date]: {
-                                      ...(prev[r.date] || {}),
-                                      checkInPeriod: e.target.value,
-                                    },
-                                  }))
-                                }
-                                className="w-12 md:w-14 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
-                              >
-                                <option value="AM">AM</option>
-                                <option value="PM">PM</option>
-                              </select>
+                            <div className="flex flex-col items-center">
+                              <div className="flex gap-0.5 md:gap-1 justify-center min-w-[140px] md:min-w-[160px]">
+                                <select
+                                  value={buf.checkInHour || ''}
+                                  onChange={e =>
+                                    updateEditBufferTimeField(r.date, { checkInHour: e.target.value })
+                                  }
+                                  className={checkInSelectClass}
+                                >
+                                  <option value="">--</option>
+                                  {HOURS.map(h => (
+                                    <option key={h} value={h}>
+                                      {h}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={buf.checkInMinute || ''}
+                                  onChange={e =>
+                                    updateEditBufferTimeField(r.date, { checkInMinute: e.target.value })
+                                  }
+                                  className={checkInSelectClass}
+                                >
+                                  <option value="">--</option>
+                                  {MINUTES.map(m => (
+                                    <option key={m} value={m}>
+                                      {m}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={buf.checkInPeriod || 'AM'}
+                                  onChange={e =>
+                                    updateEditBufferTimeField(r.date, { checkInPeriod: e.target.value })
+                                  }
+                                  className={checkInPeriodClass}
+                                >
+                                  <option value="AM">AM</option>
+                                  <option value="PM">PM</option>
+                                </select>
+                              </div>
+                              {isCheckInIncomplete && (
+                                <span className="text-[9px] text-red-600 font-semibold mt-0.5">In required</span>
+                              )}
                             </div>
                           ) : (
                             <span
@@ -1080,15 +1134,9 @@ const saveEdit = async (date: string) => {
                                 <select
                                   value={buf.lunchInHour || '01'}
                                   onChange={e =>
-                                    setEditBuffer(prev => ({
-                                      ...prev,
-                                      [r.date]: {
-                                        ...(prev[r.date] || {}),
-                                        lunchInHour: e.target.value,
-                                      },
-                                    }))
+                                    updateEditBufferTimeField(r.date, { lunchInHour: e.target.value })
                                   }
-                                  className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
+                                  className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs border-gray-300"
                                 >
                                   {HOURS.map(h => (
                                     <option key={h} value={h}>
@@ -1099,15 +1147,9 @@ const saveEdit = async (date: string) => {
                                 <select
                                   value={buf.lunchInMinute || '00'}
                                   onChange={e =>
-                                    setEditBuffer(prev => ({
-                                      ...prev,
-                                      [r.date]: {
-                                        ...(prev[r.date] || {}),
-                                        lunchInMinute: e.target.value,
-                                      },
-                                    }))
+                                    updateEditBufferTimeField(r.date, { lunchInMinute: e.target.value })
                                   }
-                                  className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
+                                  className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs border-gray-300"
                                 >
                                   {MINUTES.map(m => (
                                     <option key={m} value={m}>
@@ -1118,15 +1160,9 @@ const saveEdit = async (date: string) => {
                                 <select
                                   value={buf.lunchInPeriod || 'PM'}
                                   onChange={e =>
-                                    setEditBuffer(prev => ({
-                                      ...prev,
-                                      [r.date]: {
-                                        ...(prev[r.date] || {}),
-                                        lunchInPeriod: e.target.value,
-                                      },
-                                    }))
+                                    updateEditBufferTimeField(r.date, { lunchInPeriod: e.target.value })
                                   }
-                                  className="w-12 md:w-14 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
+                                  className="w-12 md:w-14 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs border-gray-300"
                                 >
                                   <option value="AM">AM</option>
                                   <option value="PM">PM</option>
@@ -1154,15 +1190,9 @@ const saveEdit = async (date: string) => {
                                 <select
                                   value={buf.lunchOutHour || '01'}
                                   onChange={e =>
-                                    setEditBuffer(prev => ({
-                                      ...prev,
-                                      [r.date]: {
-                                        ...(prev[r.date] || {}),
-                                        lunchOutHour: e.target.value,
-                                      },
-                                    }))
+                                    updateEditBufferTimeField(r.date, { lunchOutHour: e.target.value })
                                   }
-                                  className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
+                                  className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs border-gray-300"
                                 >
                                   {HOURS.map(h => (
                                     <option key={h} value={h}>
@@ -1173,15 +1203,9 @@ const saveEdit = async (date: string) => {
                                 <select
                                   value={buf.lunchOutMinute || '30'}
                                   onChange={e =>
-                                    setEditBuffer(prev => ({
-                                      ...prev,
-                                      [r.date]: {
-                                        ...(prev[r.date] || {}),
-                                        lunchOutMinute: e.target.value,
-                                      },
-                                    }))
+                                    updateEditBufferTimeField(r.date, { lunchOutMinute: e.target.value })
                                   }
-                                  className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
+                                  className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs border-gray-300"
                                 >
                                   {MINUTES.map(m => (
                                     <option key={m} value={m}>
@@ -1192,15 +1216,9 @@ const saveEdit = async (date: string) => {
                                 <select
                                   value={buf.lunchOutPeriod || 'PM'}
                                   onChange={e =>
-                                    setEditBuffer(prev => ({
-                                      ...prev,
-                                      [r.date]: {
-                                        ...(prev[r.date] || {}),
-                                        lunchOutPeriod: e.target.value,
-                                      },
-                                    }))
+                                    updateEditBufferTimeField(r.date, { lunchOutPeriod: e.target.value })
                                   }
-                                  className="w-12 md:w-14 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
+                                  className="w-12 md:w-14 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs border-gray-300"
                                 >
                                   <option value="AM">AM</option>
                                   <option value="PM">PM</option>
@@ -1223,63 +1241,50 @@ const saveEdit = async (date: string) => {
                         {/* Check Out */}
                         <TableCell className="text-center px-1 md:px-2">
                           {editing ? (
-                            <div className="flex gap-0.5 md:gap-1 justify-center min-w-[140px] md:min-w-[160px]">
-                              <select
-                                value={buf.checkOutHour || ''}
-                                onChange={e =>
-                                  setEditBuffer(prev => ({
-                                    ...prev,
-                                    [r.date]: {
-                                      ...(prev[r.date] || {}),
-                                      checkOutHour: e.target.value,
-                                    },
-                                  }))
-                                }
-                                className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
-                              >
-                                <option value="">--</option>
-                                {HOURS.map(h => (
-                                  <option key={h} value={h}>
-                                    {h}
-                                  </option>
-                                ))}
-                              </select>
-                              <select
-                                value={buf.checkOutMinute || ''}
-                                onChange={e =>
-                                  setEditBuffer(prev => ({
-                                    ...prev,
-                                    [r.date]: {
-                                      ...(prev[r.date] || {}),
-                                      checkOutMinute: e.target.value,
-                                    },
-                                  }))
-                                }
-                                className="w-10 md:w-12 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
-                              >
-                                <option value="">--</option>
-                                {MINUTES.map(m => (
-                                  <option key={m} value={m}>
-                                    {m}
-                                  </option>
-                                ))}
-                              </select>
-                              <select
-                                value={buf.checkOutPeriod || 'PM'}
-                                onChange={e =>
-                                  setEditBuffer(prev => ({
-                                    ...prev,
-                                    [r.date]: {
-                                      ...(prev[r.date] || {}),
-                                      checkOutPeriod: e.target.value,
-                                    },
-                                  }))
-                                }
-                                className="w-12 md:w-14 px-0.5 md:px-1 py-0.5 md:py-1 border rounded text-[10px] md:text-xs"
-                              >
-                                <option value="AM">AM</option>
-                                <option value="PM">PM</option>
-                              </select>
+                            <div className="flex flex-col items-center">
+                              <div className="flex gap-0.5 md:gap-1 justify-center min-w-[140px] md:min-w-[160px]">
+                                <select
+                                  value={buf.checkOutHour || ''}
+                                  onChange={e =>
+                                    updateEditBufferTimeField(r.date, { checkOutHour: e.target.value })
+                                  }
+                                  className={checkOutSelectClass}
+                                >
+                                  <option value="">--</option>
+                                  {HOURS.map(h => (
+                                    <option key={h} value={h}>
+                                      {h}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={buf.checkOutMinute || ''}
+                                  onChange={e =>
+                                    updateEditBufferTimeField(r.date, { checkOutMinute: e.target.value })
+                                  }
+                                  className={checkOutSelectClass}
+                                >
+                                  <option value="">--</option>
+                                  {MINUTES.map(m => (
+                                    <option key={m} value={m}>
+                                      {m}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={buf.checkOutPeriod || 'PM'}
+                                  onChange={e =>
+                                    updateEditBufferTimeField(r.date, { checkOutPeriod: e.target.value })
+                                  }
+                                  className={checkOutPeriodClass}
+                                >
+                                  <option value="AM">AM</option>
+                                  <option value="PM">PM</option>
+                                </select>
+                              </div>
+                              {isCheckOutIncomplete && (
+                                <span className="text-[9px] text-red-600 font-semibold mt-0.5">Out required</span>
+                              )}
                             </div>
                           ) : (
                             <span
@@ -1293,22 +1298,28 @@ const saveEdit = async (date: string) => {
                         </TableCell>
 
                         <TableCell className="text-center font-medium text-gray-700 text-xs md:text-sm px-2 md:px-4">
-                          {formatHoursToHMM(r.actualWorkHrs || 0)}
+                          {formatHoursToHMM(editing ? (buf.actualWorkHrs ?? r.actualWorkHrs ?? 0) : (r.actualWorkHrs || 0))}
                         </TableCell>
                         <TableCell className="text-center font-semibold text-emerald-700 text-xs md:text-sm px-2 md:px-4">
-                          {formatHoursToHMM(r.workHrs)}
+                          {formatHoursToHMM(editing ? (buf.workHrs ?? r.workHrs ?? 0) : (r.workHrs || 0))}
                         </TableCell>
                         <TableCell className="text-center font-bold text-green-600 text-xs md:text-sm px-2 md:px-4">
-                          {formatHoursToHMM(r.otHrs)}
+                          {formatHoursToHMM(editing ? (buf.otHrs ?? r.otHrs ?? 0) : (r.otHrs || 0))}
                         </TableCell>
                         <TableCell className="text-center font-bold text-red-600 text-xs md:text-sm px-2 md:px-4">
-                          {formatHoursToHMM(r.pendingHrs)}
+                          {formatHoursToHMM(editing ? (buf.pendingHrs ?? r.pendingHrs ?? 0) : (r.pendingHrs || 0))}
                         </TableCell>
 
                         <TableCell className="px-2 md:px-4">
                           {editing ? (
                             <div className="flex justify-center gap-1 md:gap-2">
-                              <Button size="sm" onClick={() => saveEdit(r.date)} className="h-7 md:h-9 px-2 md:px-3">
+                              <Button 
+                                size="sm" 
+                                onClick={() => saveEdit(r.date)} 
+                                className="h-7 md:h-9 px-2 md:px-3"
+                                disabled={isRowInvalid}
+                                title={isRowInvalid ? "In & Out times are required for Present/Half Day" : "Save"}
+                              >
                                 <Save className="h-3 w-3 md:h-4 md:w-4" />
                               </Button>
                               <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 md:h-9 px-2 md:px-3">
