@@ -720,8 +720,8 @@ export default function RGP() {
         payload.rgpNumber = rgpNumber;
         setForm((p) => ({ ...p, rgpNumber }));
 
-        const ref = await createRecord("sales/rgp", payload);
-        payload.id = ref.id;
+        const newId = await createRecord("sales/rgp", payload);
+        payload.id = newId ?? undefined;
         toast.success("RGP Created");
       }
       const fresh = await getAllRecords("sales/rgp");

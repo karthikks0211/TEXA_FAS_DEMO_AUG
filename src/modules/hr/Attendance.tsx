@@ -47,6 +47,8 @@ const SHIFT_CONFIGS = {
     name: 'Sunday Shift',
     start: 9.0,
     end: 13.0,
+    lunchStart: 0,
+    lunchEnd: 0,
     targetHours: 4.0,
     hasLunch: false,
   },
@@ -64,7 +66,8 @@ import {
   calculateAttendanceDetails,
   parseTimeString,
   STANDARD_FULL_DAY_HOURS,
-  calculateOTFromExtraMinutes
+  calculateOTFromExtraMinutes,
+  type AttendanceCalculationResult
 } from '@/utils/attendanceHelper';
 
 // Convert decimal hours to 12-hour format time components
@@ -117,6 +120,8 @@ interface AttendanceRecord {
   checkOutHour?: string;
   checkOutMinute?: string;
   checkOutPeriod?: string;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export default function Attendance() {
@@ -240,9 +245,9 @@ export default function Attendance() {
         ['checkIn', 'lunchIn', 'lunchOut', 'checkOut'].forEach(time => {
           const parsed = parseTime(rec[time]);
           if (parsed) {
-            rec[`${time}Hour` as keyof AttendanceRecord] = parsed.hour;
-            rec[`${time}Minute` as keyof AttendanceRecord] = parsed.minute;
-            rec[`${time}Period` as keyof AttendanceRecord] = parsed.period;
+            (rec as any)[`${time}Hour`] = parsed.hour;
+            (rec as any)[`${time}Minute`] = parsed.minute;
+            (rec as any)[`${time}Period`] = parsed.period;
           }
         });
         return rec;
@@ -621,11 +626,12 @@ export default function Attendance() {
                   const statusVal = editing && record ? record.status : (record?.status || 'Select');
                   const hrs = checkInVal && checkOutVal
                     ? calculateAttendanceDetails(checkInVal, lunchInVal, lunchOutVal, checkOutVal, shiftType, statusVal)
-                    : { 
-                        workHrs: 0, 
-                        otHrs: 0, 
-                        pendingHrs: (statusVal === 'Present' ? (shiftType === 'sunday' ? config.targetHours : STANDARD_FULL_DAY_HOURS) : 0), 
-                        actualWorkHrs: 0 
+                    : {
+                        workHrs: 0,
+                        otHrs: 0,
+                        pendingHrs: (statusVal === 'Present' ? (shiftType === 'sunday' ? config.targetHours : STANDARD_FULL_DAY_HOURS) : 0),
+                        actualWorkHrs: 0,
+                        autoStatus: undefined as AttendanceCalculationResult['autoStatus'] | undefined,
                       };
 
                   const defaultLunchIn = decimalToTime12(config.lunchStart);

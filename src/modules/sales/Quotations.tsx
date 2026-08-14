@@ -250,17 +250,17 @@ export default function Quotations() {
       const opt = {
         margin: 0,
         filename: `${q.quoteNumber}.pdf`,
-        image: { type: 'jpeg', quality: 1 },
+        image: { type: 'jpeg' as const, quality: 1 },
         html2canvas: { 
           scale: 3, 
           useCORS: true, 
           letterRendering: true,
           ignoreElements: (el: any) => el.classList?.contains('no-print')
         },
-        jsPDF: { 
-          unit: 'mm', 
-          format: 'a4', 
-          orientation: 'landscape'
+        jsPDF: {
+          unit: 'mm',
+          format: 'a4',
+          orientation: 'landscape' as const
         },
       };
 
@@ -304,12 +304,12 @@ export default function Quotations() {
   );
 
   // Group quotations by currency for summary
-  const currencySummary = filteredQuotations.reduce((acc, q) => {
+  const currencySummary = filteredQuotations.reduce<Record<string, number>>((acc, q) => {
     const currency = q.currency || 'INR';
     if (!acc[currency]) acc[currency] = 0;
     acc[currency] += q.grandTotal || 0;
     return acc;
-  }, {} as Record<string, number>);
+  }, {});
 
   return (
     <div className="min-h-screen bg-gray-100 py-8">

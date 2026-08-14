@@ -187,7 +187,7 @@ export default function Inventory() {
                               className="w-20 h-20 object-cover rounded-lg border-2 shadow-md"
                               onError={(e) => {
                                 e.currentTarget.style.display = 'none';
-                                e.currentTarget.nextElementSibling!.style.display = 'flex';
+                                (e.currentTarget.nextElementSibling as HTMLElement | null)?.style.setProperty('display', 'flex');
                               }}
                             />
                           ) : null}
