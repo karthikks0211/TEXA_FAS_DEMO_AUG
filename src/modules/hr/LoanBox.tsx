@@ -615,7 +615,7 @@ export default function LoanBox({
                           Skip EMI Requests
                         </span>
                         <Button
-                          size="xs"
+                          size="sm"
                           variant="outline"
                           onClick={() => handleRequestSkipEmi(loan)}
                           disabled={!skipMonth || !skipReason.trim()}
@@ -634,7 +634,7 @@ export default function LoanBox({
                           {isAdmin && currentMonthSkip.status === 'Pending' && (
                             <div className="flex gap-2">
                               <Button
-                                size="xs"
+                                size="sm"
                                 onClick={() =>
                                   handleApproveSkipEmi(
                                     loan,
@@ -646,7 +646,7 @@ export default function LoanBox({
                                 Approve
                               </Button>
                               <Button
-                                size="xs"
+                                size="sm"
                                 variant="outline"
                                 onClick={() =>
                                   handleApproveSkipEmi(
@@ -680,7 +680,7 @@ export default function LoanBox({
                                 {isAdmin && req.status === 'Pending' && (
                                   <div className="flex gap-2">
                                     <Button
-                                      size="xs"
+                                      size="sm"
                                       onClick={() =>
                                         handleApproveSkipEmi(
                                           loan,
@@ -692,7 +692,7 @@ export default function LoanBox({
                                       Approve
                                     </Button>
                                     <Button
-                                      size="xs"
+                                      size="sm"
                                       variant="outline"
                                       onClick={() =>
                                         handleApproveSkipEmi(

@@ -994,9 +994,9 @@ function LoanBox({ employee, loans, isAdmin, currentUser, onLoanUpdate }: LoanBo
 
                             <div className="flex items-start gap-3 p-3 bg-white rounded-lg border-2 border-green-300">
                               <div className="flex items-center gap-2">
-                                {loan.status === 'Approved' ? (
+                                {(loan.status as LoanStatus) === 'Approved' ? (
                                   <CheckCircle className="h-6 w-6 text-green-600" />
-                                ) : loan.status === 'Rejected' ? (
+                                ) : (loan.status as LoanStatus) === 'Rejected' ? (
                                   <XCircle className="h-6 w-6 text-red-600" />
                                 ) : (
                                   <Circle className="h-6 w-6 text-blue-500" />

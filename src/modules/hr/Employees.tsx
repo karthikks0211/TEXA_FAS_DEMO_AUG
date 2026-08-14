@@ -128,7 +128,7 @@ export default function EmployeesList() {
         e.email?.toLowerCase().includes(search.toLowerCase()) ||
         e.phone?.includes(search) ||
         e.department?.toLowerCase().includes(search.toLowerCase()) ||
-        e.designation?.toLowerCase().includes(search.toLowerCase()) ||
+        e.role?.toLowerCase().includes(search.toLowerCase()) ||
         (e.status || 'active').toLowerCase().includes(search.toLowerCase())
       );
     }
@@ -312,9 +312,9 @@ export default function EmployeesList() {
                     return (
                       <TableRow key={emp.id} className="hover:bg-muted/50 transition">
                         <TableCell>
-                          {emp.documents?.profilePhoto || emp.profilePhoto ? (
+                          {emp.profilePhoto ? (
                             <img
-                              src={emp.documents?.profilePhoto || emp.profilePhoto}
+                              src={emp.profilePhoto}
                               alt={emp.name}
                               className="h-12 w-12 rounded-full object-cover ring-2 ring-background shadow-sm"
                             />
@@ -332,7 +332,7 @@ export default function EmployeesList() {
                             {emp.department}
                           </Badge>
                         </TableCell>
-                        <TableCell>{emp.designation || emp.role || '-'}</TableCell>
+                        <TableCell>{emp.role || '-'}</TableCell>
                         <TableCell>{emp.phone}</TableCell>
 
                         <TableCell className="font-bold text-green-600">
