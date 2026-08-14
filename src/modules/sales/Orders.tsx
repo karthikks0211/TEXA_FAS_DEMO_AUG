@@ -176,8 +176,6 @@ interface SalesOrder {
   sgstAmount: number;
   cgstPercent: number;
   sgstPercent: number;
-  igstAmount?: number;
-  igstPercent?: number;
   transportCharge: number;
   transportChargePercent: number;
   transportChargeType?: 'fixed' | 'percent';

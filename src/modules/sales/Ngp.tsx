@@ -720,8 +720,8 @@ export default function NRGP() {
         payload.nrgpNumber = nrgpNumber;
         setForm((p) => ({ ...p, nrgpNumber }));
 
-        const newId = await createRecord("sales/nrgp", payload);
-        payload.id = newId ?? undefined;
+        const ref = await createRecord("sales/nrgp", payload);
+        payload.id = ref.id;
         toast.success("NRGP Created");
       }
       const fresh = await getAllRecords("sales/nrgp");

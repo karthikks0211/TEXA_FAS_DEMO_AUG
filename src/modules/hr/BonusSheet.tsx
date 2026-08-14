@@ -148,7 +148,7 @@ export default function BonusSheet() {
                             variant="destructive"
                             onClick={() => handleStatusChange(b.id!, 'Rejected')}
                           >
-                            <X className="h-5 w-5" /> Decline
+                            <X class="h-5 w-5" /> Decline
                           </Button>
                         </div>
                       </TableCell>

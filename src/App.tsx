@@ -229,6 +229,26 @@ const matchesSearchTerm = (record: any, table: TableConfig, term: string) => {
   return term.split(" ").some((w) => haystack.includes(w));
 };
 
+const isOverdue = (record: any, table: TableConfig) => {
+  if (!table.statusField) return false;
+  const status = record[table.statusField];
+  if (status === "Overdue") return true;
+  if (table.dueDateField && table.paidStatuses && !table.paidStatuses.includes(status)) {
+    const due = record[table.dueDateField];
+    if (due) {
+      try {
+        return new Date(due) < new Date(new Date().toDateString());
+      } catch {
+        return false;
+      }
+    }
+  }
+  return false;
+};
+const isUnpaid = (record: any, table: TableConfig) =>
+  table.statusField ? !(table.paidStatuses || []).includes(record[table.statusField]) : false;
+const isPaid = (record: any, table: TableConfig) =>
+  table.statusField ? (table.paidStatuses || []).includes(record[table.statusField]) : false;
 const isThisMonth = (record: any, table: TableConfig) => {
   if (!table.dateField) return true;
   const raw = record[table.dateField];

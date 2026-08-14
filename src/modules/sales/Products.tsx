@@ -404,7 +404,7 @@ export default function Products() {
     }
   };
 
-  const salesMasters: any = masterData?.sales || {};
+  const salesMasters = masterData?.sales || {};
 
   return (
     <div className="space-y-6">

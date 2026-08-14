@@ -774,8 +774,8 @@ export default function DC() {
         dcNumber = await generateNextNumber('dcNo', fallback);
         payload.dcNumber = dcNumber;
         setForm((p) => ({ ...p, dcNumber }));
-        const newId = await createRecord("sales/deliveryChallans", payload);
-        payload.id = newId ?? undefined;
+        const ref = await createRecord("sales/deliveryChallans", payload);
+        payload.id = ref.id;
         toast.success("DC Created");
       }
 
