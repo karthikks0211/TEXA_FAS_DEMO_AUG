@@ -28,6 +28,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Textarea } from '@/components/ui/textarea';
@@ -289,19 +290,7 @@ function HistoryTab({ loans, isAdmin, currentUser }: HistoryTabProps) {
                         <div>
                           <div className="flex items-center gap-2">
                             <h3 className="font-bold text-lg">{loan.employeeName}</h3>
-                            <Badge
-                              variant={
-                                loan.status === 'Approved'
-                                  ? 'default'
-                                  : loan.status === 'Repaid'
-                                  ? 'outline'
-                                  : loan.status === 'Rejected'
-                                  ? 'destructive'
-                                  : 'secondary'
-                              }
-                            >
-                              {loan.status}
-                            </Badge>
+                            <StatusBadge status={loan.status} />
                           </div>
                           <p className="text-sm text-muted-foreground">{loan.reason}</p>
                           <p className="text-xs text-muted-foreground mt-1">
@@ -1100,10 +1089,7 @@ function LoanBox({ employee, loans, isAdmin, currentUser, onLoanUpdate }: LoanBo
                               </Badge>
                             )}
                             {loan.status === 'Repaid' && (
-                              <Badge variant="outline" className="text-xs">
-                                <CheckSquare className="w-3 h-3 mr-1" />
-                                Fully Repaid
-                              </Badge>
+                              <StatusBadge status="Fully Repaid" className="text-xs" />
                             )}
                           </div>
                           <p className="text-sm text-muted-foreground">{loan.reason}</p>
@@ -1136,19 +1122,7 @@ function LoanBox({ employee, loans, isAdmin, currentUser, onLoanUpdate }: LoanBo
                         </div>
 
                         <div className="flex flex-col items-end gap-2">
-                          <Badge
-                            variant={
-                              loan.status === 'Approved'
-                                ? 'default'
-                                : loan.status === 'Repaid'
-                                ? 'outline'
-                                : loan.status === 'Rejected'
-                                ? 'destructive'
-                                : 'secondary'
-                            }
-                          >
-                            {loan.status}
-                          </Badge>
+                          <StatusBadge status={loan.status} />
 
                           {canEdit && (
                             <Button size="sm" variant="ghost" onClick={() => startEdit(loan)}>
@@ -1522,9 +1496,7 @@ export default function Loans() {
                     <TableCell className="font-medium">{emp.employeeId}</TableCell>
                     <TableCell className="font-medium">{emp.name}</TableCell>
                     <TableCell>
-                      <Badge variant="default" className="bg-green-600">
-                        {emp.status}
-                      </Badge>
+                      <StatusBadge status={emp.status || ''} />
                     </TableCell>
                     <TableCell>{emp.department}</TableCell>
                     <TableCell>{formatCurrency(emp.salary?.grossMonthly || 0)}</TableCell>

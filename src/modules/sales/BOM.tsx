@@ -8,7 +8,8 @@ import { getDatabase, ref, onValue, push, update, remove } from 'firebase/databa
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { RowActions } from '@/components/ui/row-actions';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Plus, Edit, Trash2, FileText } from 'lucide-react';
@@ -74,12 +75,6 @@ const BOM: React.FC = () => {
     const desc = prompt('Edit Description', bom.description) || bom.description;
     const bomRef = ref(db, `engineering/boms/${bom.id}`);
     await update(bomRef, { bomCode: code, description: desc });
-  };
-
-  const getStatusColor = (status: string) => {
-    if (status === 'Approved') return 'bg-emerald-100 text-emerald-800';
-    if (status === 'Draft') return 'bg-yellow-100 text-yellow-800';
-    return 'bg-slate-100 text-slate-800';
   };
 
   return (
@@ -172,29 +167,17 @@ const BOM: React.FC = () => {
                   <TableCell>{bom.bomDate}</TableCell>
                   <TableCell>{bom.site}</TableCell>
                   <TableCell>
-                    <Badge className={getStatusColor(bom.status)} variant="secondary">
-                      {bom.status}
-                    </Badge>
+                    <StatusBadge status={bom.status} />
                   </TableCell>
                   <TableCell>All</TableCell>
                   <TableCell className="text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-8 w-8"
-                        onClick={() => handleEditBasic(bom)}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="destructive"
-                        className="h-8 w-8"
-                        onClick={() => handleDelete(bom.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                    <div className="flex justify-center">
+                      <RowActions
+                        actions={[
+                          { label: 'Edit', icon: Edit, onClick: () => handleEditBasic(bom) },
+                          { label: 'Delete', icon: Trash2, onClick: () => handleDelete(bom.id), className: 'text-red-600 hover:text-red-700' },
+                        ]}
+                      />
                     </div>
                   </TableCell>
                 </TableRow>

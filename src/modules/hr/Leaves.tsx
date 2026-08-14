@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { Leave, Employee, DEPARTMENTS } from '@/types';
@@ -392,13 +393,7 @@ export default function LeaveManagement() {
                   <TableCell className="text-center font-bold">{leave.totalDays}</TableCell>
                   <TableCell className="max-w-xs truncate">{leave.reason}</TableCell>
                   <TableCell>
-                    <Badge className={
-                      leave.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' :
-                      leave.status === 'Rejected' ? 'bg-red-100 text-red-800' :
-                      'bg-amber-100 text-amber-800'
-                    }>
-                      {leave.status}
-                    </Badge>
+                    <StatusBadge status={leave.status} tone={leave.status === 'Pending' ? 'amber' : undefined} />
                   </TableCell>
                   <TableCell>
                     {isAdmin() && leave.status === 'Pending' ? (

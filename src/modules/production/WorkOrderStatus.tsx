@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ChevronDown, ChevronRight, CheckCircle2, Clock, Circle } from 'lucide-react';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { toast } from '@/hooks/use-toast';
 import * as XLSX from 'xlsx';
 import { SearchableSelect } from '@/components/ui/SearchableSelect';
@@ -125,10 +126,10 @@ function deriveNextProcess(wo: FullWO, seqRows: SeqRow[]): string {
   return seqRows[1]?.processName || '—';
 }
 
-const STATUS_COLOR: Record<string, string> = {
-  pending:     'bg-gray-100 text-gray-600',
-  in_progress: 'bg-blue-100 text-blue-700',
-  completed:   'bg-green-100 text-green-700',
+const STATUS_TONE: Record<string, 'slate' | 'blue' | 'green'> = {
+  pending:     'slate',
+  in_progress: 'blue',
+  completed:   'green',
 };
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -172,11 +173,11 @@ const ProcessTrackingPanel = ({
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold text-slate-700">
           Process Tracking — {row.workOrderNo}
-          <span className={`ml-3 px-2 py-0.5 rounded-full text-xs font-medium ${
-            allDone ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
-          }`}>
-            {allDone ? 'All Complete' : 'In Progress'}
-          </span>
+          <StatusBadge
+            status={allDone ? 'All Complete' : 'In Progress'}
+            tone={allDone ? 'green' : 'blue'}
+            className="ml-3"
+          />
         </p>
         <Button size="sm" disabled={savingTracking}
           className="bg-slate-700 hover:bg-slate-800 text-white h-7 text-xs px-4"
@@ -244,10 +245,11 @@ const ProcessTrackingPanel = ({
 
                 {/* Status badge */}
                 <td className="px-3 py-2">
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLOR[p.status]}`}>
-                    {p.status === 'in_progress' ? 'In Progress' :
-                     p.status === 'completed'   ? 'Completed'   : 'Pending'}
-                  </span>
+                  <StatusBadge
+                    status={p.status === 'in_progress' ? 'In Progress' :
+                            p.status === 'completed'   ? 'Completed'   : 'Pending'}
+                    tone={STATUS_TONE[p.status]}
+                  />
                 </td>
 
                 {/* Timestamps */}
@@ -676,13 +678,14 @@ export default function WorkOrderStatus() {
                           </TableCell>
                           <TableCell className="text-xs">{r.dueDate}</TableCell>
                           <TableCell className="text-xs">
-                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                              r.status === 'Completed'  ? 'bg-green-100 text-green-700' :
-                              r.status === 'In Progress'? 'bg-blue-100 text-blue-700'  :
-                                                          'bg-gray-100 text-gray-600'
-                            }`}>
-                              {r.status}
-                            </span>
+                            <StatusBadge
+                              status={r.status}
+                              tone={
+                                r.status === 'Completed'   ? 'green' :
+                                r.status === 'In Progress' ? 'blue'  :
+                                                              'slate'
+                              }
+                            />
                           </TableCell>
                         </TableRow>
 

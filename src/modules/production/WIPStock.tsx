@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { WIPStock } from '@/types';
 import { database } from '@/services/firebase';
 import { ref, onValue, off } from 'firebase/database';
@@ -57,7 +57,7 @@ export default function WIPStockPage() {
                     <TableCell>{wip.partNo}</TableCell>
                     <TableCell>{wip.quantity}</TableCell>
                     <TableCell>
-                      <Badge variant="secondary">{wip.stage}</Badge>
+                      <StatusBadge status={wip.stage} />
                     </TableCell>
                   </TableRow>
                 ))

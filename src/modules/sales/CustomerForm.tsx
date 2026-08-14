@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { RowActions } from '@/components/ui/row-actions';
 import { ArrowLeft, Plus, Trash2, MapPin, Edit, Copy, Check, Globe, Percent, Building2, Phone, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link, useParams, useNavigate } from 'react-router-dom';
@@ -1250,30 +1251,12 @@ function AddressCard({
               <span className="text-xs bg-primary text-primary-foreground px-2 py-0.5 rounded">Default</span>
             )}
           </div>
-          <div className="flex gap-2">
-            <Button 
-              size="sm" 
-              variant="ghost" 
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(addr);
-              }}
-            >
-              <Edit className="h-4 w-4" />
-            </Button>
-            <Button 
-              size="sm" 
-              variant="ghost" 
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(addr.id);
-              }}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
-          </div>
+          <RowActions
+            actions={[
+              { label: 'Edit', icon: Edit, onClick: () => onEdit(addr) },
+              { label: 'Delete', icon: Trash2, onClick: () => onDelete(addr.id), className: 'text-red-600 hover:text-red-700' },
+            ]}
+          />
         </div>
         <div className="text-sm text-muted-foreground space-y-1">
           <p>{addr.street}</p>
@@ -1328,30 +1311,12 @@ function BranchCard({
               <span className="ml-2 text-xs bg-orange-500 text-white px-2 py-1 rounded">Head Office</span>
             )}
           </div>
-          <div className="flex gap-2">
-            <Button 
-              size="sm" 
-              variant="ghost" 
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(branch);
-              }}
-            >
-              <Edit className="h-4 w-4" />
-            </Button>
-            <Button 
-              size="sm" 
-              variant="ghost" 
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(branch.id);
-              }}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
-          </div>
+          <RowActions
+            actions={[
+              { label: 'Edit', icon: Edit, onClick: () => onEdit(branch) },
+              { label: 'Delete', icon: Trash2, onClick: () => onDelete(branch.id), className: 'text-red-600 hover:text-red-700' },
+            ]}
+          />
         </div>
         <div className="text-sm text-muted-foreground space-y-1">
           <div className="flex items-center gap-2">

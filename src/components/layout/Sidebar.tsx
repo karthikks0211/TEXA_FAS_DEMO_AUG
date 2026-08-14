@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import {
   LayoutDashboard, ShoppingCart, Users, ClipboardCheck,
   Archive, Server, Settings, ChevronLeft, ChevronRight,
-  LogOut, Package, Truck,
+  LogOut, Package, Truck, Landmark, Wrench, History, FolderLock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -23,7 +23,11 @@ const menuItems: MenuItem[] = [
   { id: 'quality',   label: 'Quality',      icon: ClipboardCheck,  path: '/quality' },
   { id: 'inventory', label: 'Inventory',    icon: Package,         path: '/inventory' },
   { id: 'dispatch',  label: 'Dispatch',     icon: Truck,           path: '/dispatch' },
+  { id: 'finance',   label: 'Accounts',     icon: Landmark,        path: '/finance' },
+  { id: 'cmms',      label: 'Maintenance',  icon: Wrench,          path: '/cmms' },
+  { id: 'vault',     label: 'Document Vault', icon: FolderLock,    path: '/vault' },
   { id: 'master',    label: 'Master Lists', icon: Server,          path: '/master' },
+  { id: 'audit',     label: 'Audit Trail',  icon: History,         path: '/audit' },
   { id: 'settings',  label: 'Settings',     icon: Settings,        path: '/settings' },
 ];
 

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Input } from '@/components/ui/input';
 import { Search, Workflow } from 'lucide-react';
 import { database } from '@/services/firebase';
@@ -16,12 +16,12 @@ const SAMPLE_WIP: WIPStock[] = [
   { id: 's5', batchId: 'WIP-2026-005', partName: 'Sealing Strip E (EPDM)', partNo: 'SSE-005', quantity: 60,  stage: 'Mixing',     createdAt: Date.now() - 432000000 },
 ];
 
-const STAGE_COLORS: Record<string, string> = {
-  Mixing:       'bg-purple-100 text-purple-800',
-  Moulding:     'bg-blue-100 text-blue-800',
-  Curing:       'bg-orange-100 text-orange-800',
-  Finishing:    'bg-teal-100 text-teal-800',
-  'QC Pending': 'bg-yellow-100 text-yellow-800',
+const STAGE_TONE: Record<string, 'purple' | 'blue' | 'orange' | 'teal' | 'amber'> = {
+  Mixing:       'purple',
+  Moulding:     'blue',
+  Curing:       'orange',
+  Finishing:    'teal',
+  'QC Pending': 'amber',
 };
 
 export default function WIPStockView() {
@@ -81,9 +81,12 @@ export default function WIPStockView() {
       {/* Stage breakdown */}
       <div className="flex flex-wrap gap-2">
         {Object.entries(stageCounts).map(([stage, count]) => (
-          <Badge key={stage} className={`${STAGE_COLORS[stage] || 'bg-gray-100 text-gray-800'} text-sm px-3 py-1`}>
-            {stage}: {count} batch{count > 1 ? 'es' : ''}
-          </Badge>
+          <StatusBadge
+            key={stage}
+            status={`${stage}: ${count} batch${count > 1 ? 'es' : ''}`}
+            tone={STAGE_TONE[stage]}
+            className="text-sm px-3 py-1"
+          />
         ))}
       </div>
 
@@ -128,7 +131,7 @@ export default function WIPStockView() {
                     <TableCell className="font-mono text-sm">{w.partNo}</TableCell>
                     <TableCell className="text-right font-bold text-orange-600">{w.quantity.toLocaleString('en-IN')}</TableCell>
                     <TableCell className="text-center">
-                      <Badge className={STAGE_COLORS[w.stage] || 'bg-gray-100 text-gray-800'}>{w.stage}</Badge>
+                      <StatusBadge status={w.stage} tone={STAGE_TONE[w.stage]} />
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {new Date(w.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}

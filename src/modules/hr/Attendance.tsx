@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { RowActions } from '@/components/ui/row-actions';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from '@/components/ui/select';
@@ -411,15 +413,14 @@ export default function Attendance() {
 
   const getRecord = (empId: string) => attendance.find(a => a.employeeId === empId);
 
-  const getBadgeClass = (status?: string) => {
-    const map: Record<string, string> = {
-      Present: 'bg-emerald-100 text-emerald-800',
-      Absent: 'bg-red-100 text-red-800',
-      'Half Day': 'bg-amber-100 text-amber-800',
-      Holiday: 'bg-purple-100 text-purple-800',
-      Select: 'bg-gray-100 text-gray-600',
-    };
-    return map[status || ''] || 'bg-gray-100 text-gray-600';
+  const attendanceStatusTone = (status?: string): 'green' | 'red' | 'amber' | 'purple' | 'slate' => {
+    switch (status) {
+      case 'Present': return 'green';
+      case 'Absent': return 'red';
+      case 'Half Day': return 'amber';
+      case 'Holiday': return 'purple';
+      default: return 'slate';
+    }
   };
 
   const filteredEmployees = useMemo(() => {
@@ -661,9 +662,9 @@ export default function Attendance() {
                       </TableCell>
                       <TableCell>
                         {isHoliday ? (
-                          <Badge className="bg-purple-100 text-purple-800">{holidayName}</Badge>
+                          <StatusBadge status={holidayName!} tone="purple" />
                         ) : onLeave ? (
-                          <Badge className="bg-blue-100 text-blue-800">Leave</Badge>
+                          <StatusBadge status="Leave" tone="blue" />
                         ) : editing ? (
                           <Select value={record?.status || ''} onValueChange={v => setAttendance(p => p.map(a => a.id === record.id ? { ...a, status: v } : a))}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
@@ -674,7 +675,7 @@ export default function Attendance() {
                             </SelectContent>
                           </Select>
                         ) : (
-                          <Badge className={getBadgeClass(record?.status)}>{record?.status || 'Not Marked'}</Badge>
+                          <StatusBadge status={record?.status || 'Not Marked'} tone={attendanceStatusTone(record?.status)} />
                         )}
                       </TableCell>
 
@@ -792,13 +793,16 @@ export default function Attendance() {
                       <TableCell className="text-center font-bold text-red-600">{formatHoursToHMM(hrs.pendingHrs)}</TableCell>
 
                       <TableCell>
-                        <div className="flex justify-center gap-2">
-                          <Button size="sm" variant="outline" onClick={() => openTimesheet(emp.employeeId)}>
-                            <Eye className="h-4 w-4" />
-                          </Button>
+                        <div className="flex justify-center items-center gap-2">
+                          <RowActions
+                            actions={[
+                              { label: 'View Timesheet', icon: Eye, onClick: () => openTimesheet(emp.employeeId) },
+                              { label: 'Edit', icon: Edit2, onClick: () => startEditing(record!.id!), hidden: !record || editing || isHoliday || onLeave },
+                            ]}
+                          />
 
                           {isHoliday || onLeave ? (
-                            <Badge variant="secondary">{isHoliday ? holidayName : 'On Leave'}</Badge>
+                            <StatusBadge status={isHoliday ? holidayName! : 'On Leave'} tone={isHoliday ? 'purple' : 'blue'} />
                           ) : editing ? (
                             <>
                               <Button 
@@ -840,11 +844,6 @@ export default function Attendance() {
                               <Button size="sm" variant="outline" onClick={() => markAttendance(emp.id, emp.name, 'Half Day', currentShift)}>
                                 HD
                               </Button>
-                              {record && (
-                                <Button size="sm" variant="ghost" onClick={() => startEditing(record.id!)}>
-                                  <Edit2 className="h-4 w-4" />
-                                </Button>
-                              )}
                             </>
                           )}
                         </div>

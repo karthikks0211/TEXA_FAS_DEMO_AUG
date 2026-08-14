@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -138,12 +139,7 @@ export default function Documents() {
                     </TableCell>
 
                     <TableCell className="text-center">
-                      <Badge
-                        variant={emp.status === 'active' ? 'default' : 'secondary'}
-                        className={emp.status === 'active' ? 'bg-green-100 text-green-800' : ''}
-                      >
-                        {emp.status?.toUpperCase()}
-                      </Badge>
+                      <StatusBadge status={emp.status?.toUpperCase() || ''} />
                     </TableCell>
 
                     <TableCell>

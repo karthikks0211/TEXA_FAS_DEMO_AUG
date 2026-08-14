@@ -50,3 +50,26 @@ export const uploadFile = async (file: File): Promise<string> => {
     return uploadPDF(file);
   }
 };
+
+// Encrypted Vault documents upload as opaque ciphertext, not a valid
+// image/PDF, so they go through Cloudinary's raw resource type instead.
+export const uploadRaw = async (blob: Blob, filename: string): Promise<string> => {
+  const formData = new FormData();
+  formData.append('file', blob, filename);
+  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/raw/upload`,
+    {
+      method: 'POST',
+      body: formData,
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error('Encrypted file upload failed');
+  }
+
+  const data = await response.json();
+  return data.secure_url;
+};

@@ -1,5 +1,6 @@
 import { useAuth } from '@/context/AuthContext';
 import { useLocation } from 'react-router-dom';
+import { NotificationBell } from './NotificationBell';
 
 const routeLabels: Record<string, string> = {
   '/dashboard':   'Dashboard',
@@ -45,6 +46,8 @@ export const Topbar = () => {
       {/* Right section */}
       {user && (
         <div className="flex items-center gap-3">
+          <NotificationBell />
+          <div className="h-6 w-px bg-border hidden sm:block" />
           <div className="text-right hidden sm:block">
             <p className="text-[11px] text-muted-foreground leading-tight">{getGreeting()},</p>
             <p className="text-[13px] font-semibold text-foreground leading-tight">{user.name}</p>

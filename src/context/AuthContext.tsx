@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, UserRole } from '@/types';
-import { getRecord } from '@/services/firebase';
+import { getRecord, logAudit } from '@/services/firebase';
 
 interface AuthContextType {
   user: User | null;
@@ -20,17 +20,19 @@ const USERS: Record<string, { password: string; role: UserRole; name: string }> 
   'manager': { password: 'manager123', role: 'manager', name: 'Manager User' },
   'quality': { password: 'quality123', role: 'quality', name: 'Quality Inspector' },
   'production': { password: 'production123', role: 'Production', name: 'Production Head' },
+  'maintenance': { password: 'maintenance123', role: 'maintenance', name: 'Maintenance Engineer' },
 };
 
 // Default role-based access control (fallback if no custom config saved)
 const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
-  admin:      ['dashboard', 'sales', 'hr', 'quality', 'production', 'inventory', 'dispatch', 'master', 'settings', 'reports'],
-  sales:      ['dashboard', 'sales'],
-  hr:         ['dashboard', 'hr'],
-  accountant: ['dashboard', 'finance'],
-  manager:    ['dashboard', 'production', 'quality', 'inventory', 'dispatch'],
-  quality:    ['dashboard', 'quality'],
-  production: ['dashboard', 'production'],
+  admin:       ['dashboard', 'sales', 'hr', 'quality', 'production', 'inventory', 'dispatch', 'finance', 'cmms', 'vault', 'master', 'audit', 'settings', 'reports'],
+  sales:       ['dashboard', 'sales'],
+  hr:          ['dashboard', 'hr'],
+  accountant:  ['dashboard', 'finance'],
+  manager:     ['dashboard', 'production', 'quality', 'inventory', 'dispatch', 'cmms', 'vault'],
+  quality:     ['dashboard', 'quality', 'vault'],
+  production:  ['dashboard', 'production', 'vault'],
+  maintenance: ['dashboard', 'cmms', 'vault'],
 };
 
 const loadSavedPermissions = (): Record<string, string[]> => {
@@ -38,20 +40,22 @@ const loadSavedPermissions = (): Record<string, string[]> => {
     const saved = localStorage.getItem('erp_role_permissions');
     if (saved) {
       const parsed = JSON.parse(saved);
-      const isOldSave = !parsed._version || parsed._version < 2;
+      const version = parsed._version || 1;
+      // Carry forward newly-added module defaults for saves made before they
+      // existed, so upgrading the app doesn't silently hide new modules.
+      const carryForward: string[] = [];
+      if (version < 2) carryForward.push('inventory', 'dispatch');
+      if (version < 3) carryForward.push('finance', 'cmms');
+      if (version < 4) carryForward.push('audit');
+      if (version < 5) carryForward.push('vault');
+
       const merged: Record<string, string[]> = {};
       for (const role of Object.keys(DEFAULT_ROLE_PERMISSIONS)) {
         if (parsed[role] === undefined) {
           merged[role] = DEFAULT_ROLE_PERMISSIONS[role];
         } else {
-          if (isOldSave) {
-            // It's an old save, so merge new default permissions (inventory, dispatch)
-            const newDefaults = DEFAULT_ROLE_PERMISSIONS[role].filter(p => p === 'inventory' || p === 'dispatch');
-            merged[role] = Array.from(new Set([...parsed[role], ...newDefaults]));
-          } else {
-            // It's a new save, respect it exactly (so toggling off works!)
-            merged[role] = parsed[role];
-          }
+          const newDefaults = DEFAULT_ROLE_PERMISSIONS[role].filter(p => carryForward.includes(p));
+          merged[role] = Array.from(new Set([...parsed[role], ...newDefaults]));
         }
       }
       for (const role of Object.keys(parsed)) {
@@ -117,16 +121,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('role', userData.role);
       // Refresh permissions on login
       setRolePermissions(loadSavedPermissions());
+      logAudit('auth', null, 'login', undefined, { username, name: userData.name, role: userData.role });
       return true;
     }
+    logAudit('auth', null, 'login_failed', `Failed login attempt for username "${username}"`, {
+      username, name: username, role: 'unknown',
+    });
     return false;
   };
 
   const logout = () => {
+    if (user) {
+      logAudit('auth', null, 'logout', undefined, { username: user.username, name: user.name, role: user.role });
+    }
     setUser(null);
     localStorage.removeItem('erp_user');
     localStorage.removeItem('erpuser');
     localStorage.removeItem('role');
+    sessionStorage.removeItem('fas_reminders_announced');
   };
 
   const hasAccess = (module: string): boolean => {

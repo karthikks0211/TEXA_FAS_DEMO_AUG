@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Edit, Download, Trash2, Search, X, Filter, Calendar, Eye, ChevronDown } from 'lucide-react';
+import { RowActions } from '@/components/ui/row-actions';
 import { toast } from 'sonner';
 import { getAllRecords, updateRecord, deleteRecord } from '@/services/firebase';
 import { useNavigate } from 'react-router-dom';
@@ -202,18 +203,6 @@ export default function Quotations() {
       console.error(error);
       toast.error('Failed to delete quotation');
     }
-  };
-
-  const getStatusColor = (status = 'Draft') => {
-    const map: Record<string, string> = {
-      Draft: 'bg-gray-100 text-gray-800',
-      Sent: 'bg-blue-100 text-blue-800',
-      Accepted: 'bg-green-100 text-green-800',
-      Rejected: 'bg-red-100 text-red-800',
-      Converted: 'bg-purple-100 text-purple-800',
-      Expired: 'bg-orange-100 text-orange-800',
-    };
-    return map[status] || map.Draft;
   };
 
   const getCurrencySymbol = (currency: string) => {
@@ -626,44 +615,17 @@ export default function Quotations() {
                               </SelectContent>
                             </Select>
                           </TableCell>
-                          <TableCell className="space-x-2">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleViewQuotation(q)}
-                              title="View Quotation"
-                            >
-                              <Eye className="h-4 w-4 text-blue-600" />
-                            </Button>
-
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => navigate(`/sales/quotations/edit/${q.id}`)}
-                              title="Edit"
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => downloadPDF(q)}
-                              title="Download PDF"
-                            >
-                              <Download className="h-4 w-4 text-green-600" />
-                            </Button>
-
-                            {q.status !== 'Accepted' && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => handleDelete(q.id!, q.quoteNumber)}
-                                title="Delete"
-                              >
-                                <Trash2 className="h-4 w-4 text-red-600" />
-                              </Button>
-                            )}
+                          <TableCell>
+                            <div className="flex justify-center">
+                              <RowActions
+                                actions={[
+                                  { label: 'View Quotation', icon: Eye, onClick: () => handleViewQuotation(q), className: 'text-blue-600 hover:text-blue-700' },
+                                  { label: 'Edit', icon: Edit, onClick: () => navigate(`/sales/quotations/edit/${q.id}`) },
+                                  { label: 'Download PDF', icon: Download, onClick: () => downloadPDF(q), className: 'text-green-600 hover:text-green-700' },
+                                  { label: 'Delete', icon: Trash2, onClick: () => handleDelete(q.id!, q.quoteNumber), className: 'text-red-600 hover:text-red-700', hidden: q.status === 'Accepted' },
+                                ]}
+                              />
+                            </div>
                           </TableCell>
                         </TableRow>
                       );

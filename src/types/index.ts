@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'sales' | 'hr' | 'accountant' | 'manager' | 'quality' | 'production' | 'Production';
+export type UserRole = 'admin' | 'sales' | 'hr' | 'accountant' | 'manager' | 'quality' | 'production' | 'Production' | 'maintenance';
 
 export interface User {
   username: string;

@@ -21,6 +21,8 @@ import {
 import { database } from '@/services/firebase';
 import { ref, onValue } from 'firebase/database';
 import { DashboardStats } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { LocationCurrencyBanner } from '@/components/dashboard/LocationCurrencyBanner';
 
 // If your DashboardStats in '@/types' does not yet include these fields,
 // you can extend it there. For now we keep base stats and store extra
@@ -59,6 +61,7 @@ interface LogisticsStats {
 }
 
 export default function Dashboard() {
+  const { hasAccess } = useAuth();
   const [stats, setStats] = useState<DashboardStats>({
     totalCustomers: 0,
     totalProducts: 0,
@@ -530,6 +533,8 @@ export default function Dashboard() {
           </div>
           <LiveClock />
         </div>
+
+        {hasAccess('finance') && <LocationCurrencyBanner />}
 
         {/* Top KPI cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

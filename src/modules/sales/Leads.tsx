@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { RowActions } from '@/components/ui/row-actions';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { Lead, Customer } from '@/types';
@@ -117,17 +118,6 @@ export default function Leads() {
       customerId,
       customerName: customer?.companyName || '',
     });
-  };
-
-  const getStatusColor = (status: Lead['status']) => {
-    switch (status) {
-      case 'New': return 'bg-blue-100 text-blue-800';
-      case 'Contacted': return 'bg-yellow-100 text-yellow-800';
-      case 'Qualified': return 'bg-green-100 text-green-800';
-      case 'Lost': return 'bg-red-100 text-red-800';
-      case 'Converted': return 'bg-purple-100 text-purple-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
   };
 
   const filteredLeads = leads.filter(lead =>
@@ -295,29 +285,19 @@ export default function Leads() {
                     <TableCell className="font-medium">{lead.customerName}</TableCell>
                     <TableCell>{lead.source}</TableCell>
                     <TableCell>
-                      <Badge className={getStatusColor(lead.status)} variant="outline">
-                        {lead.status}
-                      </Badge>
+                      <StatusBadge status={lead.status} />
                     </TableCell>
                     <TableCell>₹{lead.expectedValue.toLocaleString()}</TableCell>
                     <TableCell>{new Date(lead.expectedCloseDate).toLocaleDateString()}</TableCell>
                     <TableCell>{lead.assignedTo}</TableCell>
                     <TableCell>
-                      <div className="flex gap-2 justify-center">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEdit(lead)}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(lead.id)}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
+                      <div className="flex justify-center">
+                        <RowActions
+                          actions={[
+                            { label: 'Edit', icon: Edit, onClick: () => handleEdit(lead) },
+                            { label: 'Delete', icon: Trash2, onClick: () => handleDelete(lead.id), className: 'text-red-600 hover:text-red-700' },
+                          ]}
+                        />
                       </div>
                     </TableCell>
                   </TableRow>

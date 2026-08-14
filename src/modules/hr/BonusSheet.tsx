@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { getAllRecords, updateRecord } from '@/services/firebase';
 import { toast } from '@/hooks/use-toast';
 
@@ -64,14 +64,6 @@ export default function BonusSheet() {
       toast({ title: `Bonus ${status.toLowerCase()} successfully!` });
     } catch {
       toast({ title: 'Failed to update', variant: 'destructive' });
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'Approved': return 'bg-emerald-100 text-emerald-800';
-      case 'Rejected': return 'bg-red-100 text-red-800';
-      default: return 'bg-amber-100 text-amber-800';
     }
   };
 
@@ -135,7 +127,7 @@ export default function BonusSheet() {
                     <TableCell className="font-medium">{b.bonusType}</TableCell>
                     <TableCell className="font-bold text-lg">₹{b.amount.toLocaleString()}</TableCell>
                     <TableCell>
-                      <Badge className={getStatusBadge(b.status)}>{b.status}</Badge>
+                      <StatusBadge status={b.status} tone={b.status === 'Pending' ? 'amber' : undefined} />
                     </TableCell>
                     <TableCell>{new Date(b.requestedAt).toLocaleDateString()}</TableCell>
                     <TableCell className="text-sm">
@@ -193,7 +185,7 @@ export default function BonusSheet() {
                     <TableCell>{b.bonusType}</TableCell>
                     <TableCell className="font-bold">₹{b.amount.toLocaleString()}</TableCell>
                     <TableCell>
-                      <Badge className={getStatusBadge(b.status)}>{b.status}</Badge>
+                      <StatusBadge status={b.status} tone={b.status === 'Pending' ? 'amber' : undefined} />
                     </TableCell>
                     <TableCell>{b.processedBy || '—'}</TableCell>
                   </TableRow>

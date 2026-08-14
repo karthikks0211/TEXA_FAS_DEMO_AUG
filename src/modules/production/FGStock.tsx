@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { database } from '@/services/firebase';
 import { ref, onValue, off } from 'firebase/database';
 
@@ -108,9 +108,7 @@ export default function FGStockPage() {
                     <TableCell>{item.quantity}</TableCell>
 
                     <TableCell>
-                      <Badge className={item.qc === 'ok' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}>
-                        {item.qc === 'ok' ? 'QC PASSED' : 'ON HOLD'}
-                      </Badge>
+                      <StatusBadge status={item.qc === 'ok' ? 'QC PASSED' : 'ON HOLD'} tone={item.qc === 'ok' ? 'green' : 'amber'} />
                     </TableCell>
 
                     <TableCell>

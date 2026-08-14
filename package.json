@@ -8,7 +8,9 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "seed:demo": "node scripts/seedDemoReminders.mjs",
+    "seed:vault": "node scripts/seedDemoVault.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

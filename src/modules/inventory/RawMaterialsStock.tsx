@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Plus, Search, FlaskConical, ChevronDown, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
-import { database } from '@/services/firebase';
+import { database, logAudit } from '@/services/firebase';
 import { ref, onValue, off, push } from 'firebase/database';
 import { RawMaterial } from '@/types';
 
@@ -45,9 +46,9 @@ const SAMPLE_RM: RawMaterial[] = [
 ];
 
 const stockLevel = (qty: number) => {
-  if (qty <= 50)  return { label: 'Critical', className: 'bg-red-100 text-red-800' };
-  if (qty <= 200) return { label: 'Low',      className: 'bg-orange-100 text-orange-800' };
-  return              { label: 'Adequate',  className: 'bg-green-100 text-green-800' };
+  if (qty <= 50)  return { label: 'Critical', tone: 'red' as const };
+  if (qty <= 200) return { label: 'Low',      tone: 'orange' as const };
+  return              { label: 'Adequate',  tone: 'green' as const };
 };
 
 interface AggregatedMaterial {
@@ -108,7 +109,13 @@ export default function RawMaterialsStock() {
       toast.error('Compound code and quantity are required');
       return;
     }
-    await push(ref(database, 'stores/raw'), { ...form, createdAt: Date.now() });
+    const newRef = await push(ref(database, 'stores/raw'), { ...form, createdAt: Date.now() });
+    logAudit(
+      'stores/raw',
+      newRef.key,
+      'stock_added',
+      `+${form.qty} of ${form.compoundCode} (batch ${form.batchNumber || 'N/A'}) at ${form.location || 'N/A'}`,
+    );
     setOpen(false);
     setForm(emptyForm);
     toast.success('Raw material added');
@@ -277,7 +284,7 @@ export default function RawMaterialsStock() {
                           </div>
                         </TableCell>
                         <TableCell className="text-center">
-                          <Badge className={level.className}>{level.label}</Badge>
+                          <StatusBadge status={level.label} tone={level.tone} />
                         </TableCell>
                       </TableRow>
 

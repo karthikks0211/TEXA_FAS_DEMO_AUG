@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { database } from '@/services/firebase';
+import { database, logAudit } from '@/services/firebase';
 import { ref, get, update, push } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -210,7 +210,7 @@ export default function ProductionQA() {
     setSaving(row.key);
     try {
       // Write accepted qty to Finished Goods store
-      await push(ref(database, 'stores/fg'), {
+      const fgRef = await push(ref(database, 'stores/fg'), {
         productCode:  row.fgItem        || row.workOrderNo,
         productName:  row.fgDescription || row.workOrderNo,
         quantity:     row.totalAccepted,
@@ -220,6 +220,12 @@ export default function ProductionQA() {
         woKey:        row.key,
         createdAt:    Date.now(),
       });
+      logAudit(
+        'stores/fg',
+        fgRef.key,
+        'stock_added',
+        `+${row.totalAccepted} of ${row.fgItem || row.workOrderNo} from QA-accepted WO ${row.workOrderNo}`,
+      );
       // Mark work order as moved to inventory
       await update(ref(database, `production/workOrders/${row.key}/qa`), { movedToFG: true });
       toast({ title: `${row.workOrderNo} moved to Inventory → Finished Goods` });

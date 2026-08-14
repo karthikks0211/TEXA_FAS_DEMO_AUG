@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { BarChart3, Download, TrendingUp, TrendingDown } from 'lucide-react';
 
@@ -53,17 +53,17 @@ const MOVEMENT_LOG: MovementRow[] = [
   { date: '2026-05-30', type: 'Issue',    itemCode: 'NR-GRADE-1',       itemName: 'Natural Rubber',         qty: 80,  unit: 'kg',  from: 'Rack A-1',                  to: 'Production', reference: 'WO-2026-0013' },
 ];
 
-const MOVE_STYLE: Record<string, string> = {
-  GRN:      'bg-blue-100 text-blue-800',
-  Issue:    'bg-orange-100 text-orange-800',
-  'FG In':  'bg-green-100 text-green-800',
-  Transfer: 'bg-purple-100 text-purple-800',
+const MOVE_TONE: Record<string, 'blue' | 'orange' | 'green' | 'purple'> = {
+  GRN:      'blue',
+  Issue:    'orange',
+  'FG In':  'green',
+  Transfer: 'purple',
 };
 
-const CAT_STYLE: Record<string, string> = {
-  'Raw Material':  'bg-blue-100 text-blue-800',
-  'WIP':           'bg-orange-100 text-orange-800',
-  'Finished Good': 'bg-green-100 text-green-800',
+const CAT_TONE: Record<string, 'blue' | 'orange' | 'green'> = {
+  'Raw Material':  'blue',
+  'WIP':           'orange',
+  'Finished Good': 'green',
 };
 
 type TabKey = 'summary' | 'movement';
@@ -146,7 +146,7 @@ export default function StockReports() {
                 <TableBody>
                   {STOCK_SUMMARY.map((row, i) => (
                     <TableRow key={i}>
-                      <TableCell><Badge className={CAT_STYLE[row.category] || 'bg-gray-100 text-gray-800'}>{row.category}</Badge></TableCell>
+                      <TableCell><StatusBadge status={row.category} tone={CAT_TONE[row.category]} /></TableCell>
                       <TableCell className="font-mono text-sm font-bold">{row.itemCode}</TableCell>
                       <TableCell className="font-medium">{row.itemName}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{row.openingQty}</TableCell>
@@ -193,7 +193,7 @@ export default function StockReports() {
                   {MOVEMENT_LOG.map((row, i) => (
                     <TableRow key={i}>
                       <TableCell className="text-sm">{row.date}</TableCell>
-                      <TableCell><Badge className={MOVE_STYLE[row.type]}>{row.type}</Badge></TableCell>
+                      <TableCell><StatusBadge status={row.type} tone={MOVE_TONE[row.type]} /></TableCell>
                       <TableCell className="font-mono text-sm font-bold">{row.itemCode}</TableCell>
                       <TableCell className="font-medium">{row.itemName}</TableCell>
                       <TableCell className="text-right font-bold">{row.qty}</TableCell>

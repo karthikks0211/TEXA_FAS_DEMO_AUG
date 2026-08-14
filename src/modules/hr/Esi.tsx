@@ -42,6 +42,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { toast } from '@/hooks/use-toast';
 import {
   getAllRecords,
@@ -858,17 +859,7 @@ const Esi: React.FC = () => {
                               )}
                             </TableCell>
                             <TableCell className="text-center">
-                              {entry.salaryCredited ? (
-                                <Badge variant="default" className="bg-green-600">
-                                  <CheckCircle2 className="mr-1 h-3 w-3" />
-                                  Credited
-                                </Badge>
-                              ) : (
-                                <Badge variant="secondary">
-                                  <AlertCircle className="mr-1 h-3 w-3" />
-                                  Pending
-                                </Badge>
-                              )}
+                              <StatusBadge status={entry.salaryCredited ? 'Credited' : 'Pending'} tone={entry.salaryCredited ? 'green' : undefined} />
                             </TableCell>
                             <TableCell className="text-center">
                               {entry.esiIncluded ? (
@@ -1025,23 +1016,11 @@ const Esi: React.FC = () => {
                               )}
                             </TableCell>
                             <TableCell className="text-center">
-                              {entry.salaryCredited ? (
-                                <Badge variant="default" className="bg-green-600">
-                                  <CheckCircle2 className="mr-1 h-3 w-3" />
-                                  Credited
-                                </Badge>
-                              ) : (
-                                <Badge variant="secondary">
-                                  <AlertCircle className="mr-1 h-3 w-3" />
-                                  Pending
-                                </Badge>
-                              )}
+                              <StatusBadge status={entry.salaryCredited ? 'Credited' : 'Pending'} tone={entry.salaryCredited ? 'green' : undefined} />
                             </TableCell>
                             <TableCell className="text-center">
                               {entry.esiIncluded ? (
-                                <Badge variant={entry.paymentStatus === 'Paid' ? 'default' : 'secondary'}>
-                                  {entry.paymentStatus}
-                                </Badge>
+                                <StatusBadge status={entry.paymentStatus} />
                               ) : (
                                 <span className="text-xs text-gray-400">-</span>
                               )}

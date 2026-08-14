@@ -7,7 +7,7 @@ import { getDatabase, ref, onValue, push, update } from 'firebase/database';
 
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Plus, Edit, Power, FileText } from 'lucide-react';
@@ -108,12 +108,6 @@ const BomMaster: React.FC = () => {
     toast.success("BOM updated successfully.");
   };
 
-  const getStatusColor = (status: string) => {
-    if (status === 'Approved') return 'bg-emerald-100 text-emerald-800';
-    if (status === 'Draft') return 'bg-yellow-100 text-yellow-800';
-    return 'bg-slate-100 text-slate-800';
-  };
-
   return (
     <div className="space-y-6">
       <Card className="border-dashed">
@@ -174,14 +168,10 @@ const BomMaster: React.FC = () => {
                         >
                           {bom.bomCode}
                         </button>
-                        <Badge className={`${getStatusColor(bom.status)} text-xs shrink-0`} variant="secondary">
-                          {bom.status}
-                        </Badge>
+                        <StatusBadge status={bom.status} className="shrink-0" />
                       </div>
                       {isInactive && (
-                        <Badge className="bg-red-100 text-red-800 border-red-200 w-fit text-xs mt-1" variant="secondary">
-                          Inactive
-                        </Badge>
+                        <StatusBadge status="Inactive" className="w-fit mt-1" />
                       )}
                     </CardHeader>
                     <CardContent className="p-4 pt-1 flex-1 overflow-y-auto">

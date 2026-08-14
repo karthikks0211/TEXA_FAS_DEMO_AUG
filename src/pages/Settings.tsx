@@ -19,8 +19,16 @@ import {
   Shield,
   Save,
   RotateCcw,
+  Landmark,
+  Wrench,
+  Globe,
+  History,
+  FolderLock,
 } from "lucide-react"
-import { getRecord, updateRecord, createRecord } from "@/services/firebase"
+import { getRecord, updateRecord, createRecord, logAudit } from "@/services/firebase"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useOrgSettings } from "@/context/OrgSettingsContext"
+import { COUNTRY_LIST } from "@/lib/countryConfig"
 
 // All menu items with their IDs matching Sidebar
 const MENU_ITEMS = [
@@ -31,37 +39,79 @@ const MENU_ITEMS = [
   { id: "quality",   label: "Quality",    icon: ClipboardCheck },
   { id: "inventory", label: "Inventory",    icon: Package },
   { id: "dispatch",  label: "Dispatch",     icon: Truck },
+  { id: "finance",   label: "Accounts",     icon: Landmark },
+  { id: "cmms",      label: "Maintenance",  icon: Wrench },
+  { id: "vault",     label: "Document Vault", icon: FolderLock },
   { id: "master",    label: "Master Lists",icon: Server },
+  { id: "audit",     label: "Audit Trail", icon: History },
   { id: "settings",  label: "Settings",   icon: Settings },
 ]
 
 // All roles in the system
 const ROLES = [
-  { id: "admin",      label: "Admin",            color: "bg-purple-100 text-purple-800" },
-  { id: "sales",      label: "Sales",            color: "bg-blue-100 text-blue-800" },
-  { id: "hr",         label: "HR",               color: "bg-green-100 text-green-800" },
-  { id: "accountant", label: "Accountant",        color: "bg-yellow-100 text-yellow-800" },
-  { id: "manager",    label: "Manager",           color: "bg-orange-100 text-orange-800" },
-  { id: "quality",    label: "Quality",           color: "bg-red-100 text-red-800" },
-  { id: "production", label: "Production",        color: "bg-teal-100 text-teal-800" },
+  { id: "admin",       label: "Admin",            color: "bg-purple-100 text-purple-800" },
+  { id: "sales",       label: "Sales",            color: "bg-blue-100 text-blue-800" },
+  { id: "hr",          label: "HR",               color: "bg-green-100 text-green-800" },
+  { id: "accountant",  label: "Accountant",        color: "bg-yellow-100 text-yellow-800" },
+  { id: "manager",     label: "Manager",           color: "bg-orange-100 text-orange-800" },
+  { id: "quality",     label: "Quality",           color: "bg-red-100 text-red-800" },
+  { id: "production",  label: "Production",        color: "bg-teal-100 text-teal-800" },
+  { id: "maintenance", label: "Maintenance",       color: "bg-cyan-100 text-cyan-800" },
 ]
 
 // Default permissions (fallback)
 const DEFAULT_PERMISSIONS: Record<string, string[]> = {
-  admin:      ["dashboard", "sales", "hr", "quality", "production", "inventory", "dispatch", "master", "settings"],
-  sales:      ["dashboard", "sales"],
-  hr:         ["dashboard", "hr"],
-  accountant: ["dashboard", "finance"],
-  manager:    ["dashboard", "production", "quality", "inventory", "dispatch"],
-  quality:    ["dashboard", "quality"],
-  production: ["dashboard", "production"],
+  admin:       ["dashboard", "sales", "hr", "quality", "production", "inventory", "dispatch", "finance", "cmms", "vault", "master", "audit", "settings"],
+  sales:       ["dashboard", "sales"],
+  hr:          ["dashboard", "hr"],
+  accountant:  ["dashboard", "finance"],
+  manager:     ["dashboard", "production", "quality", "inventory", "dispatch", "cmms", "vault"],
+  quality:     ["dashboard", "quality", "vault"],
+  production:  ["dashboard", "production", "vault"],
+  maintenance: ["dashboard", "cmms", "vault"],
+}
+
+// Human-readable summary of what changed between two role→modules maps,
+// e.g. "Manager: +Document Vault, -Reports; Quality: +Audit Trail"
+const describePermissionDiff = (before: Record<string, string[]>, after: Record<string, string[]>) => {
+  const moduleLabel = (id: string) => MENU_ITEMS.find((m) => m.id === id)?.label || id
+  const roleLabel = (id: string) => ROLES.find((r) => r.id === id)?.label || id
+  const lines: string[] = []
+  for (const role of ROLES.map((r) => r.id)) {
+    const prev = before[role] || []
+    const next = after[role] || []
+    const granted = next.filter((m) => !prev.includes(m)).map(moduleLabel)
+    const revoked = prev.filter((m) => !next.includes(m)).map(moduleLabel)
+    if (granted.length === 0 && revoked.length === 0) continue
+    const parts = []
+    if (granted.length) parts.push(`+${granted.join(', ')}`)
+    if (revoked.length) parts.push(`-${revoked.join(', ')}`)
+    lines.push(`${roleLabel(role)}: ${parts.join(', ')}`)
+  }
+  return lines.join('; ')
 }
 
 export default function SettingsPage() {
   // permissions: role → set of allowed module IDs
   const [permissions, setPermissions] = useState<Record<string, string[]>>(DEFAULT_PERMISSIONS)
+  // Snapshot of what's actually persisted, so Save can log a before/after diff
+  const [lastSavedPermissions, setLastSavedPermissions] = useState<Record<string, string[]>>(DEFAULT_PERMISSIONS)
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
+  const { country, countryConfig, setCountry } = useOrgSettings()
+  const [savingCountry, setSavingCountry] = useState(false)
+
+  const handleCountryChange = async (code: string) => {
+    setSavingCountry(true)
+    try {
+      await setCountry(code)
+      toast.success(`Organization country set to ${COUNTRY_LIST.find(c => c.code === code)?.name}`)
+    } catch {
+      toast.error("Failed to update country")
+    } finally {
+      setSavingCountry(false)
+    }
+  }
 
   // Load from Firebase on mount
   useEffect(() => {
@@ -69,19 +119,23 @@ export default function SettingsPage() {
       try {
         const data = await getRecord("settings", "rolePermissions") as any
         if (data) {
-          const isOld = !data._version || data._version < 2;
+          const version = data._version || 1;
           const loadedPermissions: Record<string, string[]> = {};
-          
+
           for (const role of ROLES.map(r => r.id)) {
             const savedPerms = data[role] || DEFAULT_PERMISSIONS[role] || [];
-            if (isOld) {
-              const newDefaults = DEFAULT_PERMISSIONS[role]?.filter(p => p === 'inventory' || p === 'dispatch') || [];
-              loadedPermissions[role] = Array.from(new Set([...savedPerms, ...newDefaults]));
-            } else {
-              loadedPermissions[role] = savedPerms;
-            }
+            // Carry forward newly-added module defaults for saves made before
+            // they existed, so upgrading doesn't silently hide new modules.
+            const carryForward: string[] = [];
+            if (version < 2) carryForward.push('inventory', 'dispatch');
+            if (version < 3) carryForward.push('finance', 'cmms');
+            if (version < 4) carryForward.push('audit');
+            if (version < 5) carryForward.push('vault');
+            const newDefaults = (DEFAULT_PERMISSIONS[role] || []).filter(p => carryForward.includes(p));
+            loadedPermissions[role] = Array.from(new Set([...savedPerms, ...newDefaults]));
           }
           setPermissions(loadedPermissions)
+          setLastSavedPermissions(loadedPermissions)
         }
       } catch {
         // use defaults
@@ -114,16 +168,21 @@ export default function SettingsPage() {
     try {
       const payload = {
         ...permissions,
-        _version: 2
+        _version: 5
       }
       // Save to Firebase - try update first, create if not exists
       try {
-        await updateRecord("settings", "rolePermissions", payload)
+        await updateRecord("settings", "rolePermissions", payload, { skipAudit: true })
       } catch {
-        await createRecord("settings", payload)
+        await createRecord("settings", payload, { skipAudit: true })
       }
       // Also persist to localStorage so AuthContext can read it immediately
       localStorage.setItem("erp_role_permissions", JSON.stringify(payload))
+      const diff = describePermissionDiff(lastSavedPermissions, permissions)
+      if (diff) {
+        logAudit("settings", "rolePermissions", "permission_change", diff)
+      }
+      setLastSavedPermissions(permissions)
       toast.success("Privileges saved successfully")
     } catch {
       toast.error("Failed to save privileges")
@@ -159,16 +218,49 @@ export default function SettingsPage() {
             Control which menu sections each role can access. Changes take effect on next login.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleReset}>
-            <RotateCcw className="h-4 w-4 mr-1" />
-            Reset to Default
-          </Button>
-          <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-            <Save className="h-4 w-4 mr-1" />
-            {saving ? "Saving..." : "Save Privileges"}
-          </Button>
-        </div>
+      </div>
+
+      {/* Organization Country */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Globe className="h-4 w-4 text-blue-600" />
+            Organization Country
+          </CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Drives currency formatting, date format, and tax terminology across the Accounts module.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-4 flex-wrap">
+            <Select value={country} onValueChange={handleCountryChange} disabled={savingCountry}>
+              <SelectTrigger className="w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {COUNTRY_LIST.map((c) => (
+                  <SelectItem key={c.code} value={c.code}>{c.flag} {c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+              <span>Currency: <strong className="text-foreground">{countryConfig.currencyCode} ({countryConfig.currencySymbol})</strong></span>
+              <span>Tax: <strong className="text-foreground">{countryConfig.taxLabel} @ {countryConfig.defaultTaxRate}%</strong></span>
+              <span>Date format: <strong className="text-foreground">{countryConfig.dateFormat}</strong></span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={handleReset}>
+          <RotateCcw className="h-4 w-4 mr-1" />
+          Reset to Default
+        </Button>
+        <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+          <Save className="h-4 w-4 mr-1" />
+          {saving ? "Saving..." : "Save Privileges"}
+        </Button>
       </div>
 
       {/* Privileges Matrix */}

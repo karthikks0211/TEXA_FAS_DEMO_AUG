@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { RowActions } from '@/components/ui/row-actions';
 import { Search, Plus, Edit, Trash2, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import { deleteRecord, getAllRecords } from '@/services/firebase';
@@ -206,21 +207,13 @@ export default function Customers() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="flex justify-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => navigate(`/sales/customers/edit/${customer.id}`)}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDelete(customer.id, customer.customerCode || customer.companyName)}
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
+                          <div className="flex justify-center">
+                            <RowActions
+                              actions={[
+                                { label: 'Edit', icon: Edit, onClick: () => navigate(`/sales/customers/edit/${customer.id}`) },
+                                { label: 'Delete', icon: Trash2, onClick: () => handleDelete(customer.id, customer.customerCode || customer.companyName), className: 'text-red-600 hover:text-red-700' },
+                              ]}
+                            />
                           </div>
                         </TableCell>
                       </TableRow>

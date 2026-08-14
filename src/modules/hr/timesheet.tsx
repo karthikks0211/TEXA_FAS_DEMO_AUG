@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ref, onValue, set, get, remove } from 'firebase/database';
 import { database } from '@/services/firebase';
@@ -989,14 +990,14 @@ export default function EmployeeTimesheet() {
                     const config = SHIFT_CONFIGS[r.shiftType || 'day'];
 
                     const statusVal = editing ? (buf.status || r.status) : r.status;
-                    const statusClass =
+                    const statusTone =
                       statusVal === 'Present'
-                        ? 'bg-green-100 text-green-800'
+                        ? 'green'
                         : statusVal === 'Half Day'
-                        ? 'bg-yellow-100 text-yellow-800'
+                        ? 'amber'
                         : statusVal === 'Absent' || statusVal === 'Select'
-                        ? 'bg-red-100 text-red-800'
-                        : 'bg-purple-100 text-purple-800';
+                        ? 'red'
+                        : 'purple';
 
                     // Highlight rows with auto-absent (≤4hrs worked)
                     const isAutoAbsent = statusVal === 'Absent' && r.checkIn && r.checkOut && (r.actualWorkHrs || 0) <= 4;
@@ -1063,7 +1064,7 @@ export default function EmployeeTimesheet() {
                               </SelectContent>
                             </Select>
                           ) : (
-                            <Badge className={`${statusClass} text-[10px] md:text-xs whitespace-nowrap`}>{r.status}</Badge>
+                            <StatusBadge status={r.status} tone={statusTone} className="text-[10px] md:text-xs" />
                           )}
                         </TableCell>
 

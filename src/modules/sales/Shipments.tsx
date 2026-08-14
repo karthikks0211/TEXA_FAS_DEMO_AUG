@@ -14,6 +14,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { RowActions } from '@/components/ui/row-actions';
 import { Plus, Truck, Edit, Trash2, Download, Eye, Package, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -930,15 +932,6 @@ export default function Shipments() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    const map = {
-      Delivered: 'bg-emerald-100 text-emerald-800 border border-emerald-300',
-      'In Transit': 'bg-blue-100 text-blue-800 border border-blue-300',
-      Pending: 'bg-amber-100 text-amber-800 border border-amber-300',
-    };
-    return map[status as keyof typeof map] || 'bg-gray-100 text-gray-800';
-  };
-
   const openLRView = (shipment: Shipment) => {
     setSelectedShipment(shipment);
     setViewLROpen(true);
@@ -1363,30 +1356,18 @@ export default function Shipments() {
                           }
                         </TableCell>
                         <TableCell>
-                          <Badge className={`text-xs md:text-sm px-2 md:px-3 py-1 font-medium ${getStatusBadge(s.deliveryStatus)}`}>
-                            {s.deliveryStatus}
-                          </Badge>
+                          <StatusBadge status={s.deliveryStatus} />
                         </TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-1 flex-wrap">
-                            <Button size="sm" variant="ghost" onClick={() => openLRView(s)} title="View">
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => handleEdit(s)} title="Edit">
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => s.id && handleDelete(s.id)} title="Delete">
-                              <Trash2 className="h-4 w-4 text-red-600" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="bg-blue-700 hover:bg-blue-800 text-white gap-1 text-xs h-7 px-2"
-                              onClick={() => handleMoveToPacking(s)}
-                              title="Move to Packing"
-                            >
-                              <Package className="h-3.5 w-3.5" />
-                              Move to Packing
-                            </Button>
+                          <div className="flex justify-center">
+                            <RowActions
+                              actions={[
+                                { label: 'View', icon: Eye, onClick: () => openLRView(s) },
+                                { label: 'Edit', icon: Edit, onClick: () => handleEdit(s) },
+                                { label: 'Delete', icon: Trash2, onClick: () => s.id && handleDelete(s.id), className: 'text-red-600 hover:text-red-700' },
+                                { label: 'Move to Packing', icon: Package, onClick: () => handleMoveToPacking(s), className: 'text-blue-600 hover:text-blue-700' },
+                              ]}
+                            />
                           </div>
                         </TableCell>
                       </TableRow>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Package, FlaskConical, Workflow, AlertTriangle, TrendingUp, ClipboardList } from 'lucide-react';
 import { database } from '@/services/firebase';
 import { ref, onValue, off } from 'firebase/database';
@@ -14,16 +14,16 @@ const SAMPLE_MOVEMENTS = [
   { type: 'FG In',  material: 'O-Ring Type B (50mm)',          qty: 180, unit: 'Nos', date: '2026-06-01', status: 'QC Passed' },
 ];
 
-const movementBadgeStyle = (type: string) => {
-  if (type === 'GRN')   return 'bg-blue-100 text-blue-800';
-  if (type === 'FG In') return 'bg-green-100 text-green-800';
-  return 'bg-orange-100 text-orange-800';
+const movementTone = (type: string) => {
+  if (type === 'GRN')   return 'blue' as const;
+  if (type === 'FG In') return 'green' as const;
+  return 'orange' as const;
 };
 
-const statusBadgeStyle = (status: string) => {
-  if (status === 'QC Passed') return 'bg-green-100 text-green-800';
-  if (status === 'Received')  return 'bg-blue-100 text-blue-800';
-  return 'bg-orange-100 text-orange-800';
+const statusTone = (status: string) => {
+  if (status === 'QC Passed') return 'green' as const;
+  if (status === 'Received')  return 'blue' as const;
+  return 'orange' as const;
 };
 
 export default function InventoryDashboard() {
@@ -116,15 +116,13 @@ export default function InventoryDashboard() {
             {SAMPLE_MOVEMENTS.map((m, i) => (
               <div key={i} className="flex items-center justify-between py-3 border-b border-border last:border-0">
                 <div className="flex items-center gap-3">
-                  <Badge className={`w-16 justify-center text-xs ${movementBadgeStyle(m.type)}`}>
-                    {m.type}
-                  </Badge>
+                  <StatusBadge status={m.type} tone={movementTone(m.type)} />
                   <span className="text-sm font-medium">{m.material}</span>
                 </div>
                 <div className="flex items-center gap-4 text-sm text-muted-foreground">
                   <span className="font-semibold text-foreground">{m.qty} {m.unit}</span>
                   <span className="hidden sm:inline">{m.date}</span>
-                  <Badge className={`text-xs ${statusBadgeStyle(m.status)}`}>{m.status}</Badge>
+                  <StatusBadge status={m.status} tone={statusTone(m.status)} />
                 </div>
               </div>
             ))}

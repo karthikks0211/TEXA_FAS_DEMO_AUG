@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { getAllRecords } from '@/services/firebase';
 import { EmployeeProfile } from '@/types/hr';
 
@@ -143,11 +144,7 @@ export default function ViewEmployees() {
                     <TableCell>{emp.designation}</TableCell>
                     <TableCell>{emp.phone}</TableCell>
                     <TableCell>
-                      <Badge
-                        variant={emp.status === 'Active' ? 'default' : 'secondary'}
-                      >
-                        {emp.status}
-                      </Badge>
+                      <StatusBadge status={emp.status} />
                     </TableCell>
                     <TableCell>
                       <Button size="sm" variant="outline">

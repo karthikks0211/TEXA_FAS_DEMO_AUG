@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Package, AlertCircle, Search, FileText } from 'lucide-react';
+import { AlertCircle, Search, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { database } from '@/services/firebase';
 import { ref, onValue, off, update } from 'firebase/database';
@@ -182,25 +182,19 @@ export default function FinishedGoods() {
                           {new Date(item.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                         </TableCell>
                         <TableCell className="text-center">
-                          <Badge className={item.qc === 'ok' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}>
-                            {item.qc === 'ok' ? 'QC Passed' : 'On Hold'}
-                          </Badge>
+                          <StatusBadge status={item.qc === 'ok' ? 'QC Passed' : 'On Hold'} />
                         </TableCell>
                         <TableCell className="text-center">
                           {isCritical
-                            ? <Badge variant="destructive">Critical</Badge>
+                            ? <StatusBadge status="Critical" tone="red" />
                             : isLow
-                            ? <Badge className="bg-orange-100 text-orange-800">Low</Badge>
-                            : <Badge className="bg-green-100 text-green-800">
-                                <Package className="h-3 w-3 mr-1" />Ready
-                              </Badge>
+                            ? <StatusBadge status="Low" tone="orange" />
+                            : <StatusBadge status="Ready" tone="green" />
                           }
                         </TableCell>
                         <TableCell className="text-center">
                           {item.invoiceStatus === 'sent' ? (
-                            <Badge className="bg-green-100 text-green-800 gap-1">
-                              <FileText className="h-3 w-3" />Moved to Invoice
-                            </Badge>
+                            <StatusBadge status="Moved to Invoice" tone="green" />
                           ) : item.qc === 'ok' ? (
                             <Button
                               size="sm"

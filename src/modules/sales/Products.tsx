@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { RowActions } from '@/components/ui/row-actions';
 import {
   Dialog,
   DialogContent,
@@ -924,31 +925,25 @@ export default function Products() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex gap-2 justify-center">
-                          {isFirstItemOfProduct && (
-                            <>
-                              <Button variant="ghost" size="sm" onClick={() => product && handleEdit(product)}>
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button variant="ghost" size="sm" onClick={() => handleDelete(item.productId)}>
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                              </Button>
-                            </>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setProdTargetProduct(product);
-                              setProdTargetItem(item);
-                              setProdQty('');
-                              setProdDeliveryDate('');
-                              setProdPriority('normal');
-                              setProdDialogOpen(true);
-                            }}
-                          >
-                            <Wrench className="h-4 w-4" />
-                          </Button>
+                        <div className="flex justify-center">
+                          <RowActions
+                            actions={[
+                              { label: 'Edit', icon: Edit, onClick: () => product && handleEdit(product), hidden: !isFirstItemOfProduct },
+                              { label: 'Delete', icon: Trash2, onClick: () => handleDelete(item.productId), className: 'text-red-600 hover:text-red-700', hidden: !isFirstItemOfProduct },
+                              {
+                                label: 'Create Production Job',
+                                icon: Wrench,
+                                onClick: () => {
+                                  setProdTargetProduct(product);
+                                  setProdTargetItem(item);
+                                  setProdQty('');
+                                  setProdDeliveryDate('');
+                                  setProdPriority('normal');
+                                  setProdDialogOpen(true);
+                                },
+                              },
+                            ]}
+                          />
                         </div>
                       </TableCell>
                     </TableRow>

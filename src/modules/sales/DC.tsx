@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RowActions } from "@/components/ui/row-actions";
 import {
   Dialog,
   DialogContent,
@@ -929,24 +930,15 @@ export default function DC() {
                             <td className="border px-3 py-2">{dc.customerName}</td>
                             <td className="border px-3 py-2 text-right">{dc.totalQty}</td>
                             <td className="border px-3 py-2 text-center">
-                              <div className="flex justify-center gap-1 flex-wrap">
-                                <Button size="icon" variant="outline" onClick={() => handleView(dc)} title="View DC">
-                                  <Eye className="h-4 w-4 text-blue-600" />
-                                </Button>
-                                <Button size="icon" variant="outline" onClick={() => handleEdit(dc.id!)}>
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                                <Button size="icon" variant="outline" onClick={() => handleDelete(dc.id!)}>
-                                  <Trash2 className="h-4 w-4 text-red-600" />
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  className="h-8 px-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1"
-                                  onClick={() => handleCreateShipment(dc)}
-                                  title="Create Shipment"
-                                >
-                                  <Truck className="h-3.5 w-3.5" /> Shipment
-                                </Button>
+                              <div className="flex justify-center">
+                                <RowActions
+                                  actions={[
+                                    { label: 'View DC', icon: Eye, onClick: () => handleView(dc), className: 'text-blue-600 hover:text-blue-700' },
+                                    { label: 'Edit', icon: Edit, onClick: () => handleEdit(dc.id!) },
+                                    { label: 'Delete', icon: Trash2, onClick: () => handleDelete(dc.id!), className: 'text-red-600 hover:text-red-700' },
+                                    { label: 'Create Shipment', icon: Truck, onClick: () => handleCreateShipment(dc), className: 'text-indigo-600 hover:text-indigo-700' },
+                                  ]}
+                                />
                               </div>
                             </td>
                           </tr>

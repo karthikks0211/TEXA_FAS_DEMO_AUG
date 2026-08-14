@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { StatusBadge } from "@/components/ui/status-badge"
+import { RowActions } from "@/components/ui/row-actions"
 import { Download, Edit, Trash2, Plus, X, Copy, Search, Calendar, Filter, Eye, Ban } from "lucide-react"
 import { toast } from "sonner"
 import { format } from "date-fns"
@@ -1018,66 +1020,9 @@ export default function InvoicesPage() {
                               ₹{Number(inv.grandTotal || 0).toFixed(2)}
                             </TableCell>
                             <TableCell>
-                              <span className={`px-3 py-1 text-xs rounded-full font-medium ${inv.status === 'cancelled'
-                                ? 'bg-red-100 text-red-800'
-                                : 'bg-green-100 text-green-800'
-                                }`}>
-                                {inv.status === 'cancelled' ? 'Cancelled' : 'Generated'}
-                              </span>
-                            </TableCell>
-                            <TableCell className="space-x-2">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => handleViewInvoice(inv)}
-                                title="View"
-                              >
-                                <Eye className="h-4 w-4 text-blue-600" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => handleDuplicate(inv.id)}
-                                title="Duplicate"
-                              >
-                                <Copy className="h-4 w-4 text-blue-600" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => navigate(`/sales/invoices/edit/${inv.id}`)}
-                                title={inv.status === 'cancelled' ? 'Cannot edit a cancelled invoice' : 'Edit'}
-                                disabled={inv.status === 'cancelled'}
-                                className={inv.status === 'cancelled' ? 'opacity-30 cursor-not-allowed' : ''}
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              {inv.status === 'cancelled' ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-100 text-red-700 text-xs font-medium">
-                                  <Ban className="h-3 w-3" />Cancelled
-                                </span>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => openCancelInvoice(inv)}
-                                  title="Cancel Invoice"
-                                >
-                                  <Ban className="h-4 w-4 text-red-600" />
-                                </Button>
-                              )}
-                            </TableCell>
-                            {/* Status cell — already exists, keep it */}
-                            <TableCell>
-                              <span className={`px-3 py-1 text-xs rounded-full font-medium ${inv.status === 'cancelled'
-                                ? 'bg-red-100 text-red-800'
-                                : 'bg-green-100 text-green-800'
-                                }`}>
-                                {inv.status === 'cancelled' ? 'Cancelled' : 'Generated'}
-                              </span>
+                              <StatusBadge status={inv.status === 'cancelled' ? 'Cancelled' : 'Generated'} />
                             </TableCell>
 
-                            {/* ADD THIS new cell right after: */}
                             <TableCell className="max-w-[200px]">
                               {inv.status === 'cancelled' && inv.cancelRemark ? (
                                 <div className="flex items-start gap-1.5">
@@ -1092,6 +1037,23 @@ export default function InvoicesPage() {
                               ) : (
                                 <span className="text-xs text-muted-foreground">—</span>
                               )}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex justify-center">
+                                <RowActions
+                                  actions={[
+                                    { label: 'View', icon: Eye, onClick: () => handleViewInvoice(inv), className: 'text-blue-600 hover:text-blue-700' },
+                                    { label: 'Duplicate', icon: Copy, onClick: () => handleDuplicate(inv.id), className: 'text-blue-600 hover:text-blue-700' },
+                                    {
+                                      label: inv.status === 'cancelled' ? 'Cannot edit a cancelled invoice' : 'Edit',
+                                      icon: Edit,
+                                      onClick: () => navigate(`/sales/invoices/edit/${inv.id}`),
+                                      disabled: inv.status === 'cancelled',
+                                    },
+                                    { label: 'Cancel Invoice', icon: Ban, onClick: () => openCancelInvoice(inv), className: 'text-red-600 hover:text-red-700', hidden: inv.status === 'cancelled' },
+                                  ]}
+                                />
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))}

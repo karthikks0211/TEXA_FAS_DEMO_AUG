@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { toast } from '@/hooks/use-toast';
 import { database, storage, storageRef, uploadBytes, getDownloadURL } from '@/services/firebase';
 import { ref, set, get, push, update } from 'firebase/database';
@@ -48,10 +48,10 @@ const emptyLine: LineItem = {
 type Tab  = 'creation' | 'approval';
 type View = 'summary' | 'form';
 
-const STATUS_BADGE: Record<string, string> = {
-  pending:  'bg-yellow-100 text-yellow-700',
-  approved: 'bg-green-100 text-green-700',
-  rejected: 'bg-red-100 text-red-700',
+const STATUS_TONE: Record<string, 'amber' | 'green' | 'red'> = {
+  pending:  'amber',
+  approved: 'green',
+  rejected: 'red',
 };
 
 // ── Component ──────────────────────────────────────────────────────────────────
@@ -411,9 +411,7 @@ export default function SalesOrder() {
                           <TableCell>{so.lineItems?.length ?? 0}</TableCell>
                           <TableCell>{new Date(so.createdAt).toLocaleDateString()}</TableCell>
                           <TableCell>
-                            <span className={`px-2 py-0.5 rounded text-xs font-semibold capitalize ${STATUS_BADGE[so.status ?? 'pending']}`}>
-                              {so.status ?? 'pending'}
-                            </span>
+                            <StatusBadge status={so.status ?? 'pending'} tone={STATUS_TONE[so.status ?? 'pending']} className="capitalize" />
                           </TableCell>
                         </TableRow>
                       ))}

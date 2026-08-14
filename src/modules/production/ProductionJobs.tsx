@@ -12,6 +12,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { RowActions } from '@/components/ui/row-actions';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
@@ -292,13 +294,6 @@ export default function ProductionJobs() {
     await updateOrderStatus(job.orderId);
   };
 
-  const getStatusColor = (status: string) =>
-    ({
-      not_started: 'bg-secondary text-secondary-foreground',
-      running: 'bg-blue-100 text-blue-800',
-      completed: 'bg-green-100 text-green-800',
-    }[status] || 'bg-muted');
-
   const formatStatus = (s: string) => s.replace('_', ' ').toUpperCase();
 
   const getDeliveryDateBadge = (dateStr: string) => {
@@ -428,41 +423,16 @@ export default function ProductionJobs() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge className={getStatusColor(job.status)}>
-                          {formatStatus(job.status)}
-                        </Badge>
+                        <StatusBadge status={formatStatus(job.status)} />
                       </TableCell>
-                      <TableCell className="space-x-2">
-                        {job.status === 'not_started' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleOpenEdit(job)}
-                          >
-                            <Pencil className="h-4 w-4 mr-1" />
-                            Edit
-                          </Button>
-                        )}
-                        {job.status === 'not_started' && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleStartJob(job)}
-                            className="bg-blue-600 hover:bg-blue-700 text-white"
-                          >
-                            <Play className="h-4 w-4 mr-1" />
-                            Start
-                          </Button>
-                        )}
-                        {job.status === 'running' && (
-                          <Button
-                            size="sm"
-                            className="bg-green-600 hover:bg-green-700 text-white"
-                            onClick={() => handleCompleteJob(job)}
-                          >
-                            <Square className="h-4 w-4 mr-1" />
-                            Complete
-                          </Button>
-                        )}
+                      <TableCell>
+                        <RowActions
+                          actions={[
+                            { label: 'Edit', icon: Pencil, onClick: () => handleOpenEdit(job), hidden: job.status !== 'not_started' },
+                            { label: 'Start', icon: Play, onClick: () => handleStartJob(job), hidden: job.status !== 'not_started', className: 'text-blue-600 hover:text-blue-700' },
+                            { label: 'Complete', icon: Square, onClick: () => handleCompleteJob(job), hidden: job.status !== 'running', className: 'text-green-600 hover:text-green-700' },
+                          ]}
+                        />
                       </TableCell>
                     </TableRow>
                   ))

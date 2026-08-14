@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Package, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { getAllRecords } from '@/services/firebase';
@@ -240,9 +241,7 @@ export default function Inventory() {
                         </TableCell>
 
                         <TableCell className="text-center">
-                          <Badge variant="default" className="bg-green-100 text-green-800 px-4 py-1">
-                            Ready for Sale
-                          </Badge>
+                          <StatusBadge status="Ready for Sale" />
                         </TableCell>
                       </TableRow>
                     );

@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Plus, Search, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
-import { database } from '@/services/firebase';
+import { database, logAudit } from '@/services/firebase';
 import { ref, onValue, off, push } from 'firebase/database';
 
 interface GRNRecord {
@@ -32,12 +32,6 @@ const SAMPLE_GRN: GRNRecord[] = [
   { id: 's4', grnNo: 'GRN-2026-004', date: '2026-06-03', supplier: 'Alpha Chemicals Pvt Ltd',  material: 'ZINC-OXIDE-99',     qty: 100, unit: 'kg',  poNumber: 'PO-2026-004', status: 'Under Inspection', remarks: 'QC in progress',    createdAt: new Date('2026-06-03').getTime() },
   { id: 's5', grnNo: 'GRN-2026-005', date: '2026-06-05', supplier: 'Delta Corp',               material: 'SULPHUR-POWDER',    qty: 150, unit: 'kg',  poNumber: 'PO-2026-005', status: 'Accepted',         remarks: '',                  createdAt: new Date('2026-06-05').getTime() },
 ];
-
-const STATUS_STYLE: Record<string, string> = {
-  'Accepted':          'bg-green-100 text-green-800',
-  'Under Inspection':  'bg-yellow-100 text-yellow-800',
-  'Rejected':          'bg-red-100 text-red-800',
-};
 
 const UNITS = ['kg', 'Nos', 'Ltrs', 'mtr', 'Pcs', 'Set'];
 const STATUSES: GRNRecord['status'][] = ['Accepted', 'Under Inspection', 'Rejected'];
@@ -77,7 +71,13 @@ export default function GRN() {
       createdAt: Date.now(),
     };
     const grnRef = ref(database, 'stores/grn');
-    await push(grnRef, newGRN);
+    const newRef = await push(grnRef, newGRN);
+    logAudit(
+      'stores/grn',
+      newRef.key,
+      'stock_added',
+      `${newGRN.grnNo}: +${newGRN.qty} of ${newGRN.material} received from ${newGRN.supplier}`,
+    );
     setOpen(false);
     setForm(emptyForm);
     toast.success(`${newGRN.grnNo} created successfully`);
@@ -216,7 +216,7 @@ export default function GRN() {
                     <TableCell className="font-mono text-sm text-muted-foreground">{r.poNumber}</TableCell>
                     <TableCell className="text-sm text-muted-foreground max-w-28 truncate">{r.remarks || '—'}</TableCell>
                     <TableCell className="text-center">
-                      <Badge className={STATUS_STYLE[r.status]}>{r.status}</Badge>
+                      <StatusBadge status={r.status} tone={r.status === 'Under Inspection' ? 'amber' : undefined} />
                     </TableCell>
                   </TableRow>
                 ))}

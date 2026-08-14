@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RowActions } from "@/components/ui/row-actions";
 import { Textarea } from "@/components/ui/textarea";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
@@ -879,21 +880,14 @@ export default function RGP() {
                               {rgp.itemValue ? `₹${rgp.itemValue.toLocaleString()}` : "—"}
                             </td>
                             <td className="border px-3 py-2 text-center">
-                              <div className="flex justify-center gap-1">
-                                <Button 
-                                  size="icon" 
-                                  variant="outline" 
-                                  onClick={() => handleView(rgp)}
-                                  title="View RGP"
-                                >
-                                  <Eye className="h-4 w-4 text-blue-600" />
-                                </Button>
-                                <Button size="icon" variant="outline" onClick={() => handleEdit(rgp.id!)}>
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                                <Button size="icon" variant="outline" onClick={() => handleDelete(rgp.id!)}>
-                                  <Trash2 className="h-4 w-4 text-red-600" />
-                                </Button>
+                              <div className="flex justify-center">
+                                <RowActions
+                                  actions={[
+                                    { label: 'View RGP', icon: Eye, onClick: () => handleView(rgp), className: 'text-blue-600 hover:text-blue-700' },
+                                    { label: 'Edit', icon: Edit, onClick: () => handleEdit(rgp.id!) },
+                                    { label: 'Delete', icon: Trash2, onClick: () => handleDelete(rgp.id!), className: 'text-red-600 hover:text-red-700' },
+                                  ]}
+                                />
                               </div>
                             </td>
                           </tr>

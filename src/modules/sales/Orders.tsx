@@ -9,6 +9,8 @@ import ProformaInvoicePrintTemplate from '@/components/ProformaInvoicePrintTempl
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { RowActions } from '@/components/ui/row-actions';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -910,22 +912,6 @@ export default function SalesOrders() {
       return amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     return amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
-
-  const getStatusColor = (status: SalesOrderStatus) => {
-    const map: Record<SalesOrderStatus, string> = {
-      'Pending': 'bg-yellow-100 text-yellow-800',
-      'Confirmed': 'bg-blue-100 text-blue-800',
-      'In Production': 'bg-purple-100 text-purple-800',
-      'QC Pending': 'bg-orange-100 text-orange-800',
-      'QC Completed': 'bg-teal-100 text-teal-800',
-      'Ready for Dispatch': 'bg-indigo-100 text-indigo-800',
-      'Delivered': 'bg-cyan-100 text-cyan-800',
-      'Invoice Generated': 'bg-lime-100 text-lime-800',
-      'Closed': 'bg-green-100 text-green-800',
-      'Cancelled': 'bg-red-100 text-red-800',
-    };
-    return map[status] || 'bg-gray-100 text-gray-800';
   };
 
   const getProductionSummaryForOrder = (orderId: string) => {
@@ -2282,7 +2268,7 @@ export default function SalesOrders() {
                           <TableCell>{order.customerName}</TableCell>
                           <TableCell>{format(dateObj, 'dd MMM yyyy')}</TableCell>
                           <TableCell>
-                            <Badge className={getStatusColor(derivedStatus)} variant="secondary">{derivedStatus}</Badge>
+                            <StatusBadge status={derivedStatus} />
                           </TableCell>
                           <TableCell>
                             <div className="text-xs">
@@ -2308,42 +2294,43 @@ export default function SalesOrders() {
                           </TableCell>
 
                           <TableCell className="text-center">
-                            <div className="flex justify-center gap-1 items-center flex-wrap">
-                              {order.status === 'Cancelled' ? (
-                                <Badge variant="secondary" className="text-xs bg-red-100 text-red-800">
-                                  <Ban className="h-3 w-3 mr-1" />Cancelled
-                                </Badge>
-                              ) : (
-                                <>
-                                  {(order.status === 'Pending' || order.status === 'Confirmed') && (
-                                    <Button size="sm" variant="outline" onClick={() => openEdit(order)}>
-                                      <Edit className="h-4 w-4" />
-                                    </Button>
-                                  )}
-                                  {order.status === 'Pending' && (
-                                    <Button size="sm" onClick={() => handleConfirmOrder(order)}>
-                                      <CheckCircle className="h-4 w-4" />
-                                    </Button>
-                                  )}
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="border-red-400 text-red-600 hover:bg-red-50"
-                                    onClick={() => openCancel(order)}
-                                  >
-                                    <Ban className="h-4 w-4 mr-1" />Cancel
-                                  </Button>
-                                </>
-                              )}
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="border-green-600 text-green-600 hover:bg-green-50"
-                                onClick={() => openPreview(order, 'oa')}
-                              >
-                                <Eye className="h-4 w-4 mr-1" />View
-                              </Button>
-                            </div>
+                            {order.status === 'Cancelled' ? (
+                              <Badge variant="secondary" className="text-xs bg-red-100 text-red-800">
+                                <Ban className="h-3 w-3 mr-1" />Cancelled
+                              </Badge>
+                            ) : (
+                              <div className="flex justify-center">
+                                <RowActions
+                                  actions={[
+                                    {
+                                      label: 'Edit',
+                                      icon: Edit,
+                                      onClick: () => openEdit(order),
+                                      hidden: order.status !== 'Pending' && order.status !== 'Confirmed',
+                                    },
+                                    {
+                                      label: 'Confirm',
+                                      icon: CheckCircle,
+                                      onClick: () => handleConfirmOrder(order),
+                                      hidden: order.status !== 'Pending',
+                                      className: 'text-green-600 hover:text-green-700',
+                                    },
+                                    {
+                                      label: 'Cancel',
+                                      icon: Ban,
+                                      onClick: () => openCancel(order),
+                                      className: 'text-red-600 hover:text-red-700',
+                                    },
+                                    {
+                                      label: 'View',
+                                      icon: Eye,
+                                      onClick: () => openPreview(order, 'oa'),
+                                      className: 'text-blue-600 hover:text-blue-700',
+                                    },
+                                  ]}
+                                />
+                              </div>
+                            )}
                           </TableCell>
                         </TableRow>
                       );
@@ -2397,7 +2384,7 @@ export default function SalesOrders() {
                             <TableCell>{order.customerName}</TableCell>
                             <TableCell>{format(dateObj, 'dd MMM yyyy')}</TableCell>
                             <TableCell>
-                              <Badge className={getStatusColor(derivedStatus)} variant="secondary">{derivedStatus}</Badge>
+                              <StatusBadge status={derivedStatus} />
                             </TableCell>
                             <TableCell>
                               <div className="text-xs">
@@ -2422,9 +2409,13 @@ export default function SalesOrders() {
                               <div className="text-xs text-muted-foreground">{order.currency || 'INR'}</div>
                             </TableCell>
                             <TableCell className="text-center">
-                              <Button size="sm" variant="outline" onClick={() => openTrackingEdit(order)}>
-                                <Edit className="h-4 w-4 mr-1" /> Edit
-                              </Button>
+                              <div className="flex justify-center">
+                                <RowActions
+                                  actions={[
+                                    { label: 'Edit', icon: Edit, onClick: () => openTrackingEdit(order) },
+                                  ]}
+                                />
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -2640,7 +2631,7 @@ export default function SalesOrders() {
                 <div className="grid grid-cols-4 gap-4 text-center">
                   <div className="bg-muted p-3 rounded-lg border">
                     <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Status</p>
-                    <p className="font-bold text-sm"><Badge className={getStatusColor(derivedStatus)}>{derivedStatus}</Badge></p>
+                    <p className="font-bold text-sm"><StatusBadge status={derivedStatus} /></p>
                   </div>
                   <div className="bg-muted p-3 rounded-lg border">
                     <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Grand Total</p>
@@ -2677,17 +2668,16 @@ export default function SalesOrders() {
                         const isEditingThisJob = editingJobId === job.id;
 
                         const jobBadge = {
-                          notstarted: { color: 'bg-gray-100 text-gray-800', label: 'Not Started' },
-                          running: { color: 'bg-emerald-100 text-emerald-900', label: 'Running' },
-                          paused: { color: 'bg-amber-100 text-amber-900', label: 'Paused' },
-                          completed: { color: 'bg-green-100 text-green-900', label: 'Completed' },
+                          notstarted: { label: 'Not Started' },
+                          running: { label: 'Running' },
+                          paused: { label: 'Paused' },
+                          completed: { label: 'Completed' },
                         }[job.status || 'notstarted'];
 
                         const qcBadge = {
-                          pending: { color: 'bg-gray-100 text-gray-800', label: 'Pending' },
-                          'in-progress': { color: 'bg-blue-100 text-blue-900', label: 'In Progress' },
+                          pending: { label: 'Pending' },
+                          'in-progress': { label: 'In Progress' },
                           completed: {
-                            color: (inspection?.notOkQty || 0) > 0 ? 'bg-red-100 text-red-900' : 'bg-emerald-100 text-emerald-900',
                             label: (inspection?.notOkQty || 0) > 0 ? 'Rejected' : 'Passed',
                           },
                         }[inspection?.qcStatus || 'pending'];
@@ -2768,8 +2758,8 @@ export default function SalesOrders() {
                               </>
                             ) : (
                               <>
-                                <TableCell><Badge className={`text-xs shadow-sm ${jobBadge.color}`}>{jobBadge.label}</Badge></TableCell>
-                                <TableCell><Badge className={`text-xs shadow-sm ${qcBadge.color}`}>{qcBadge.label}</Badge></TableCell>
+                                <TableCell><StatusBadge status={jobBadge.label} /></TableCell>
+                                <TableCell><StatusBadge status={qcBadge.label} /></TableCell>
                                 <TableCell><span className="text-green-700 font-bold bg-green-50 px-2 py-1 rounded inline-block min-w-[2rem] text-center">{inspection?.okQty ?? 0}</span></TableCell>
                                 <TableCell><span className="text-red-600 font-bold bg-red-50 px-2 py-1 rounded inline-block min-w-[2rem] text-center">{inspection?.notOkQty ?? 0}</span></TableCell>
                                 <TableCell className="text-right whitespace-nowrap">

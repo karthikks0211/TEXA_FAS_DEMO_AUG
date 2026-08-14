@@ -5,15 +5,18 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { RowActions } from '@/components/ui/row-actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/hooks/use-toast';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { deleteRecord, getAllRecords, updateRecord } from '@/services/firebase';
 import { Employee } from '@/types';
 
 const DEPARTMENTS = ['All Departments', 'Staff', 'Worker', 'Other Workers'] as const;
 
 export default function EmployeesList() {
+  const navigate = useNavigate();
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [filtered, setFiltered] = useState<Employee[]>([]);
   const [search, setSearch] = useState('');
@@ -357,29 +360,18 @@ export default function EmployeesList() {
                               {updatingStatus === emp.id ? 'Updating...' : isActive ? 'Active' : 'Inactive'}
                             </Button>
                           ) : (
-                            <Badge variant={isActive ? "default" : "destructive"} className="min-w-28 justify-center">
-                              {isActive ? 'Active' : 'Inactive'}
-                            </Badge>
+                            <StatusBadge status={isActive ? 'Active' : 'Inactive'} />
                           )}
                         </TableCell>
 
                         <TableCell>
-                          <div className="flex justify-center gap-3">
-                            <Link to={`edit/${emp.id}`}>
-                              <Button size="sm" variant="outline" className="h-9 w-9 p-0">
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                            </Link>
-                            {isAdmin && (
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                className="h-9 w-9 p-0"
-                                onClick={() => handleDelete(emp.id!)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            )}
+                          <div className="flex justify-center">
+                            <RowActions
+                              actions={[
+                                { label: 'Edit', icon: Pencil, onClick: () => navigate(`edit/${emp.id}`) },
+                                { label: 'Delete', icon: Trash2, onClick: () => handleDelete(emp.id!), className: 'text-red-600 hover:text-red-700', hidden: !isAdmin },
+                              ]}
+                            />
                           </div>
                         </TableCell>
                       </TableRow>

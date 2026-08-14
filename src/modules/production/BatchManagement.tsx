@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -79,12 +79,12 @@ export default function BatchManagement() {
     toast({ title: 'Batch created successfully' });
   };
 
-  const getQCStatusColor = (status: string) => {
+  const getQCStatusTone = (status: string): 'amber' | 'blue' | 'green' | undefined => {
     switch (status) {
-      case 'pending': return 'bg-warning text-warning-foreground';
-      case 'in-progress': return 'bg-info text-info-foreground';
-      case 'completed': return 'bg-success text-success-foreground';
-      default: return 'bg-muted';
+      case 'pending': return 'amber';
+      case 'in-progress': return 'blue';
+      case 'completed': return 'green';
+      default: return undefined;
     }
   };
 
@@ -217,9 +217,7 @@ export default function BatchManagement() {
                     <TableCell>{batch.productionDate}</TableCell>
                     <TableCell>{batch.operatorName}</TableCell>
                     <TableCell>
-                      <Badge className={getQCStatusColor(batch.qcStatus)}>
-                        {batch.qcStatus.toUpperCase()}
-                      </Badge>
+                      <StatusBadge status={batch.qcStatus.toUpperCase()} tone={getQCStatusTone(batch.qcStatus)} />
                     </TableCell>
                   </TableRow>
                 ))

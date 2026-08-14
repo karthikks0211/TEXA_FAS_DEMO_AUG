@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { RowActions } from '@/components/ui/row-actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -292,12 +293,12 @@ export default function HolidayAllowance() {
                       ₹{a.totalAmount.toLocaleString('en-IN')}
                     </TableCell>
                     <TableCell>
-                      <Button size="sm" variant="ghost" onClick={() => startEdit(a)}>
-                        <Edit2 className="h-4 w-4" />
-                      </Button>
-                      <Button size="sm" variant="ghost" className="text-red-600" onClick={() => handleDelete(a.id)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <RowActions
+                        actions={[
+                          { label: 'Edit', icon: Edit2, onClick: () => startEdit(a) },
+                          { label: 'Delete', icon: Trash2, onClick: () => handleDelete(a.id), className: 'text-red-600 hover:text-red-700' },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))
